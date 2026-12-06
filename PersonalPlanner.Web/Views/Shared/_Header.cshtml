@@ -1,0 +1,22 @@
+@model PersonalPlanner.Infrastructure.Identity.PlannerUser
+<header class="topbar">
+    <div class="topbar-start">
+        <button type="button" class="icon-btn" data-sidebar title="Thu gọn hoặc mở menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="true"><i class="bi bi-layout-sidebar" aria-hidden="true"></i></button>
+        <span class="breadcrumb-label">Không gian cá nhân <i class="bi bi-chevron-right"></i> <strong>@ViewData["Title"]</strong></span>
+    </div>
+    <form asp-area="" asp-controller="Schedule" asp-action="Index" method="get" class="top-search">
+        <input name="allDates" type="hidden" value="true" /><i class="bi bi-search"></i><input name="q" type="search" maxlength="200" aria-label="Tìm công việc" placeholder="Tìm công việc" />
+    </form>
+    <div class="topbar-actions">
+        <span class="clock" data-clock aria-label="Giờ hiện tại"></span>
+        <a asp-area="" asp-controller="Schedule" asp-action="Edit" class="icon-btn" title="Thêm công việc" aria-label="Thêm công việc nhanh"><i class="bi bi-plus-lg" aria-hidden="true"></i></a>
+        <a asp-area="" asp-controller="AiSchedule" asp-action="Index" class="icon-btn ai-top" title="AI tạo lịch" aria-label="AI tạo lịch"><i class="bi bi-stars" aria-hidden="true"></i></a>
+        <button class="icon-btn notification-btn" type="button" data-notifications aria-expanded="false" title="Thông báo" aria-label="Thông báo"><i class="bi bi-bell" aria-hidden="true"></i><span hidden data-unread></span></button>
+        <div class="notice-pop card" data-notice-panel hidden></div>
+        <button class="icon-btn" type="button" data-theme title="Đổi giao diện" aria-label="Đổi giao diện"><i class="bi bi-moon-stars" aria-hidden="true"></i></button>
+        <a asp-area="" asp-controller="Profile" asp-action="Index" class="avatar" aria-label="Hồ sơ @Model.FullName">
+            @if (Model.Avatar != null) { <img src="@Url.Action("Avatar", "Profile", new { area = "" })" alt="" /> }
+            else { @(string.IsNullOrWhiteSpace(Model.FullName) ? "P" : Model.FullName.Trim()[..1].ToUpperInvariant()) }
+        </a>
+    </div>
+</header>

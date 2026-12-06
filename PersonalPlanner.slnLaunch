@@ -1,0 +1,11 @@
+[
+  {
+    "Name": "Personal Planner Web",
+    "Projects": [
+      {
+        "Path": "PersonalPlanner.Web\\PersonalPlanner.Web.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

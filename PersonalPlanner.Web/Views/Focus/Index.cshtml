@@ -1,0 +1,39 @@
+@model IReadOnlyList<PersonalPlanner.Infrastructure.Services.FocusSnapshot>
+@inject PersonalPlanner.Web.Extensions.CurrentUser Session
+@{
+    ViewData["Title"] = "Focus Timer";
+    var rows = (IReadOnlyList<ScheduleItem>)ViewBag.Items; var zone = (string)ViewBag.Zone;
+}
+<div class="page-heading"><div><h1>Đồng hồ tập trung</h1><p>Đặt thời gian và ghi nhận phiên học vào công việc.</p></div><button class="btn btn-outline-secondary" data-focus-notify type="button"><i class="bi bi-bell"></i> Bật thông báo</button></div>
+<div class="dashboard-grid" data-focus data-focus-owner="@Session.Id">
+    <section class="card panel focus-panel">
+        <div class="focus-ring" data-focus-ring><div><span data-focus-status>Sẵn sàng</span><strong data-focus-time>25:00</strong></div></div>
+        <form data-focus-form class="form-stack">
+            <label for="mode">Chế độ</label><select class="form-select" name="mode" id="mode"><option>Pomodoro</option><option>Deep Work</option><option>Study Session</option><option value="Custom">Tùy chỉnh</option></select>
+            <div class="form-grid">
+                <div><label for="minutes">Phút tập trung tùy chỉnh</label><input class="form-control" name="minutes" id="minutes" type="number" value="40" min="1" max="720" /></div>
+                <div><label for="breakMinutes">Phút nghỉ tùy chỉnh</label><input class="form-control" name="breakMinutes" id="breakMinutes" type="number" value="5" min="0" max="120" /></div>
+            </div>
+            <label for="scheduleItemId">Ghi nhận vào công việc</label><select class="form-select" name="scheduleItemId" id="scheduleItemId"><option value="">Phiên độc lập</option>
+                @foreach (var item in rows) { <option value="@item.Id">@item.Title</option> }
+            </select>
+            <div class="toolbar">
+                <button class="btn btn-primary" type="submit" data-focus-start>Bắt đầu</button>
+                <button class="btn btn-outline-secondary" type="button" data-focus-command="pause">Tạm dừng</button>
+                <button class="btn btn-outline-secondary" type="button" data-focus-command="resume">Tiếp tục</button>
+                <button class="btn btn-outline-secondary" type="button" data-focus-command="stop">Dừng và lưu</button>
+                <button class="btn btn-outline-danger" type="button" data-focus-command="reset">Đặt lại</button>
+            </div>
+        </form>
+    </section>
+    <section class="card panel">
+        <div class="panel-head"><div><h2>Lịch sử phiên</h2><p>50 phiên đã lưu gần nhất</p></div><i class="bi bi-clock-history panel-icon"></i></div>
+        @if (Model.Count == 0) { <p class="text-muted" data-focus-empty>Chưa có phiên tập trung.</p> }
+        <div data-focus-history>
+            @foreach(var row in Model) {
+                <div class="list-line"><strong>@row.Mode</strong><span>@(PlannerTime.Local(DateTimeOffset.Parse(row.StartedAt).UtcDateTime, zone).ToString("dd/MM/yyyy HH:mm")) · @row.ActiveSeconds giây</span></div>
+            }
+        </div>
+    </section>
+</div>
+@section Scripts { <script src="~/js/focus.js" asp-append-version="true" defer></script> }

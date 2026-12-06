@@ -1,0 +1,76 @@
+@model SchedulePage
+@{
+    ViewData["Title"] = Model.Study ? "Ca học" : Model.AllDates ? "Công việc" : "Lịch trình";
+    var day = Model.Day.ToString("yyyy-MM-dd");
+    var done = Model.Items.Count(x => x.State == TaskState.Completed);
+}
+<div class="page-heading">
+    <div><h1>@ViewData["Title"]</h1><p>Quản lý công việc, khung giờ và nội dung học tập.</p></div>
+    <div class="page-actions"><a class="btn btn-outline-secondary" asp-controller="AiSchedule" asp-action="Import"><i class="bi bi-upload"></i> Nhập JSON</a>
+        <a class="btn btn-primary" asp-action="Edit" asp-route-start="@($"{day}T08:00")"><i class="bi bi-plus-lg"></i> Thêm công việc</a></div>
+</div>
+<section class="card panel toolbar-card">
+    <form method="get" class="filter-bar">
+        <input type="hidden" name="study" value="@(Model.Study ? "true" : "false")" />
+        <input type="hidden" name="allDates" value="@(Model.AllDates ? "true" : "false")" />
+        @if (!Model.AllDates) { <input class="form-control" name="date" type="date" value="@day" aria-label="Ngày" /> }
+        <input class="form-control flex-input" name="q" type="search" maxlength="200" placeholder="Tìm tiêu đề hoặc mô tả" value="@Model.Search" aria-label="Tìm công việc" />
+        <select class="form-select" name="category" aria-label="Danh mục">
+            <option value="">Tất cả danh mục</option>
+            @foreach (var cat in Model.Categories) { <option value="@cat.Id" selected="@(Model.Category == cat.Id)">@cat.Name</option> }
+        </select>
+        <select class="form-select" name="status" aria-label="Trạng thái">
+            <option value="">Mọi trạng thái</option>
+            @foreach (var (value, label) in PersonalPlanner.Web.Extensions.DisplayNames.Status)
+            { <option value="@value" selected="@(Model.Status == value)">@label</option> }
+        </select>
+        <select class="form-select" name="priority" aria-label="Ưu tiên">
+            <option value="">Mọi ưu tiên</option>
+            @foreach (var (value, label) in PersonalPlanner.Web.Extensions.DisplayNames.Priorities)
+            { <option value="@value" selected="@(Model.Priority == value)">@label</option> }
+        </select>
+        <button class="btn btn-outline-secondary">Lọc</button>
+    </form>
+</section>
+<div class="detail-grid">
+    <section class="card panel">
+        <div class="panel-head"><div><h2>@(Model.AllDates ? "Tất cả công việc" : $"Lịch ngày {Model.Day:dd/MM/yyyy}")</h2><p>@done/@Model.Items.Count công việc hiển thị đã hoàn thành</p></div>
+            <a asp-controller="Calendar" asp-action="Index" asp-route-date="@day" asp-route-mode="timeGridDay" class="btn btn-outline-secondary"><i class="bi bi-calendar3"></i> Lịch ngày</a>
+        </div>
+        @if (Model.Items.Count == 0)
+        {
+            <div class="empty-state"><span class="mini-icon"><i class="bi bi-calendar2"></i></span><strong>Chưa có công việc phù hợp</strong><p>Chọn ngày khác hoặc thêm việc vào lịch.</p></div>
+        }
+        @foreach (var item in Model.Items) {
+            @if (Model.AllDates) { <small class="text-muted d-block mt-2">@PlannerTime.Local(item.StartsAt, Model.Zone).ToString("dd/MM/yyyy")</small> }
+            <partial name="_TaskRow" model="@(new DetailsPage(item, Model.Zone))" />
+        }
+        @if (Model.Page > 1 || Model.Items.Count == 50)
+        {
+            <div class="toolbar">
+                @if (Model.Page > 1) { <a class="btn btn-outline-secondary" asp-route-date="@day" asp-route-page="@(Model.Page - 1)" asp-route-q="@Model.Search" asp-route-study="@Model.Study" asp-route-allDates="@Model.AllDates" asp-route-status="@Model.Status" asp-route-category="@Model.Category" asp-route-priority="@Model.Priority">Trang trước</a> }
+                @if (Model.Items.Count == 50) { <a class="btn btn-outline-secondary" asp-route-date="@day" asp-route-page="@(Model.Page + 1)" asp-route-q="@Model.Search" asp-route-study="@Model.Study" asp-route-allDates="@Model.AllDates" asp-route-status="@Model.Status" asp-route-category="@Model.Category" asp-route-priority="@Model.Priority">Trang tiếp</a> }
+            </div>
+        }
+    </section>
+    @if (!Model.AllDates) {
+    <aside class="stack">
+        <section class="card panel"><h2>Sao chép lịch ngày</h2>
+            <form asp-action="Copy" method="post" class="form-stack">
+                <input type="hidden" name="source" value="@day" />
+                <label for="copyTarget">Ngày đích</label><input id="copyTarget" class="form-control" type="date" name="target" value="@Model.Day.AddDays(1).ToString("yyyy-MM-dd")" required />
+                <label class="check-label"><input type="checkbox" name="acceptConflict" value="true" /> Cho phép trùng giờ</label>
+                <button class="btn btn-outline-secondary">Sao chép</button>
+            </form>
+        </section>
+        <section class="card panel"><h2>Mẫu và dữ liệu lịch</h2>
+            <form asp-action="SaveTemplate" method="post" class="form-stack">
+                <input type="hidden" name="date" value="@day" />
+                <label for="templateName">Tên mẫu</label><input id="templateName" class="form-control" name="name" maxlength="100" required />
+                <button class="btn btn-outline-secondary">Lưu mẫu</button>
+            </form>
+            <div class="toolbar"><a asp-action="Templates">Mẫu đã lưu</a><a asp-action="Export" asp-route-date="@day">Xuất JSON</a></div>
+        </section>
+    </aside>
+    }
+</div>

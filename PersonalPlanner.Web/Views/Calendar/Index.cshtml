@@ -1,0 +1,15 @@
+@model CalendarPage
+@{ ViewData["Title"] = "Lịch"; }
+<div class="page-heading"><div><h1>Lịch</h1><p>Chọn khung giờ để thêm công việc. Kéo hoặc đổi kích thước để điều chỉnh lịch.</p></div>
+    <a class="btn btn-primary" asp-controller="Schedule" asp-action="Edit" asp-route-start="@($"{Model.Day:yyyy-MM-dd}T08:00")"><i class="bi bi-plus-lg"></i> Thêm công việc</a>
+</div>
+<div class="card panel calendar-card" data-calendar data-date="@Model.Day.ToString("yyyy-MM-dd")" data-mode="@Model.Mode" data-zone="@Model.Zone">
+    <div class="skeleton" aria-label="Đang tải lịch"></div>
+</div>
+@section Scripts {
+    <script src="~/vendor/luxon.js" defer></script>
+    <script src="~/vendor/fullcalendar.js" defer></script>
+    <script src="~/vendor/fullcalendar-luxon.js" defer></script>
+    <script src="~/vendor/fullcalendar-vi.js" defer></script>
+    <script src="~/js/calendar.js" asp-append-version="true" defer></script>
+}

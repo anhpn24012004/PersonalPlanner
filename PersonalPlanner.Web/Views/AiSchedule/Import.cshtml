@@ -1,0 +1,20 @@
+@model string
+@{ ViewData["Title"] = "Nhập lịch từ JSON"; }
+<div class="page-heading"><div><h1>Nhập lịch từ JSON</h1><p>Dán dữ liệu hoặc chọn một tệp JSON có sẵn.</p></div>
+    <a class="btn btn-outline-secondary" asp-action="Schema" target="_blank" rel="noopener">Mở JSON Schema</a>
+</div>
+<div class="detail-grid">
+    <form asp-action="Import" method="post" enctype="multipart/form-data" class="card panel form-stack">
+        <div asp-validation-summary="All" class="validation-summary"></div>
+        <label for="json">Nội dung JSON</label><textarea class="form-control mono" id="json" name="json" rows="16" spellcheck="false">@Model</textarea>
+        <label for="file">Hoặc chọn tệp .json (tối đa 250 KB)</label><input class="form-control" type="file" name="file" id="file" accept=".json,application/json" />
+        <div><button class="btn btn-primary"><i class="bi bi-check2-square"></i> Kiểm tra và xem trước</button></div>
+    </form>
+    <section class="card panel"><h2>Prompt để dùng với ChatGPT</h2>
+        <div class="code-box"><div class="code-toolbar"><span>Prompt mẫu</span><button class="btn btn-sm btn-outline-secondary" type="button" data-copy-code>Sao chép</button></div>
+            <pre><code>Hãy tạo lịch trình cho ngày 07/12/2026 theo múi giờ Asia/Ho_Chi_Minh, từ 07:00 đến 23:00.
+Học IELTS 180 phút, SQL 120 phút, .NET 180 phút và OOP 60 phút. Chia ca hợp lý, thêm giờ ăn và nghỉ. Với từng ca học, viết mục tiêu, chủ đề, lý thuyết, bài tập và checklist.
+Trả về một đối tượng JSON theo JSON Schema tôi đính kèm. Dùng thời điểm ISO 8601 có UTC offset, không chồng giờ và không bao quanh JSON bằng Markdown.</code></pre>
+        </div>
+    </section>
+</div>

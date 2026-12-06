@@ -1,0 +1,56 @@
+@model IReadOnlyList<AdminUser>
+@{
+    ViewData["Title"] = "Quản trị";
+    var usage = (IReadOnlyList<AdminUsage>)ViewBag.Usage;
+}
+<div class="page-heading"><div><h1>Quản trị hệ thống</h1><p>Tài khoản, trạng thái truy cập và hạn mức AI.</p></div>
+    <a asp-controller="Presets" asp-action="Index" class="btn btn-outline-secondary">Danh mục mặc định</a></div>
+<section class="metric-grid">
+    <div class="card metric"><span>Tài khoản</span><strong>@ViewBag.UserCount</strong></div>
+    <div class="card metric"><span>Tài khoản bị khóa</span><strong>@ViewBag.DisabledCount</strong></div>
+    <div class="card metric"><span>Yêu cầu AI được ghi nhận</span><strong>@ViewBag.AiCount</strong></div>
+    <div class="card metric"><span>Yêu cầu AI lỗi</span><strong>@ViewBag.AiFailed</strong></div>
+</section>
+<div class="detail-grid">
+    <section class="card panel">
+        <div class="panel-head"><div><h2>Tài khoản</h2><p>30 tài khoản mỗi trang</p></div></div>
+        <form method="get" class="filter-bar"><input class="form-control flex-input" name="q" aria-label="Tìm tài khoản" value="@ViewBag.Query" /><button class="btn btn-outline-secondary">Tìm</button></form>
+        <div class="table-responsive"><table class="table">
+            <thead><tr><th>Tên</th><th>Email</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+            @foreach (var row in Model)
+            {
+                var blocked = row.Disabled || row.LockedUntil > DateTimeOffset.UtcNow;
+                <tr><td><strong>@row.FullName</strong><small class="d-block text-muted">@@@row.Username</small></td><td>@row.Email</td><td>@(blocked ? "Đang khóa" : "Hoạt động")<small class="d-block">@(row.IsAdmin ? "Admin" : "User")</small></td>
+                    <td>
+                    @if (!row.IsAdmin) { <form asp-action="State" asp-route-id="@row.Id" method="post" data-confirm="Thay đổi trạng thái tài khoản này?">
+                        <button class="btn btn-outline-secondary btn-sm" name="disabled" value="@(!blocked ? "true" : "false")">@(blocked ? "Mở khóa" : "Khóa")</button>
+                    </form> }
+                    @if (row.Username != User.Identity?.Name && !blocked)
+                    {
+                        <details class="mt-1"><summary>Đổi vai trò</summary>
+                            <form method="post" asp-action="Role" asp-route-id="@row.Id" class="form-stack" data-confirm="Đổi vai trò quản trị và thu hồi các phiên của tài khoản này?">
+                                <input type="hidden" name="promote" value="@(!row.IsAdmin ? "true" : "false")" />
+                                <input type="password" name="password" class="form-control" autocomplete="current-password" required aria-label="Mật khẩu của quản trị viên" />
+                                <button class="btn btn-sm btn-outline-secondary">@(row.IsAdmin ? "Thu hồi Admin" : "Cấp Admin")</button>
+                            </form>
+                        </details>
+                    }
+                    </td></tr>
+            }
+            </tbody></table></div>
+        <div class="toolbar">
+            @if ((int)ViewBag.Page > 1) { <a asp-route-page="@((int)ViewBag.Page - 1)" asp-route-q="@ViewBag.Query">Trang trước</a> }
+            @if (Model.Count == 30) { <a asp-route-page="@((int)ViewBag.Page + 1)" asp-route-q="@ViewBag.Query">Trang tiếp</a> }
+        </div>
+    </section>
+    <aside class="stack">
+        <form asp-action="Quota" method="post" class="card panel form-stack"><h2>Hạn mức AI</h2>
+            <label for="limit">Lượt mỗi tài khoản mỗi ngày</label><input class="form-control" id="limit" name="limit" type="number" min="1" max="100" value="@ViewBag.Limit" required />
+            <button class="btn btn-primary">Lưu hạn mức</button>
+        </form>
+        <section class="card panel"><h2>Lượt AI theo nhà cung cấp</h2>
+            @if (usage.Count == 0) { <p class="text-muted">Chưa có yêu cầu.</p> }
+            @foreach (var row in usage) { <div class="history-row"><strong>@row.Provider · @row.Status</strong><p>@row.Count lượt · @row.InputTokens token vào · @row.OutputTokens token ra</p></div> }
+        </section>
+    </aside>
+</div>

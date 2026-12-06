@@ -1,0 +1,88 @@
+@model DetailsPage
+@{
+    ViewData["Title"] = Model.Item.Title;
+    var item = Model.Item;
+    var start = PlannerTime.Local(item.StartsAt, Model.Zone);
+    var end = PlannerTime.Local(item.EndsAt, Model.Zone);
+    var day = start.ToString("yyyy-MM-dd");
+}
+<div id="task-detail-content">
+<div class="page-heading"><div><div class="eyebrow"><i class="bi bi-calendar3"></i> @start.ToString("dd/MM/yyyy HH:mm") – @end.ToString("dd/MM/yyyy HH:mm")</div>
+    <h1>@item.Title</h1><p>@item.Category.Name · @item.PlannedMinutes phút dự kiến · @item.ActualMinutes phút thực tế</p></div>
+    <div class="page-actions"><a class="btn btn-outline-secondary" asp-action="Index" asp-route-date="@day">Về lịch ngày</a><a class="btn btn-primary" asp-action="Edit" asp-route-id="@item.Id"><i class="bi bi-pencil"></i> Chỉnh sửa</a></div>
+</div>
+<div class="detail-grid">
+    <section class="card panel">
+        <div class="panel-head"><div><h2>Nội dung</h2><p>@item.Description</p></div></div>
+        @if (item.Study is { } study)
+        {
+            @if (!string.IsNullOrWhiteSpace(study.Objective)) { <div class="callout"><strong>Mục tiêu</strong><p class="pre-text">@study.Objective</p></div> }
+            @if (!string.IsNullOrWhiteSpace(study.SampleCode)) { <partial name="_Code" model="@(new CodeBlockModel(study.CodeLanguage, study.SampleCode))" /> }
+        }
+        @if (!string.IsNullOrWhiteSpace(item.Details)) { <div class="markdown">@PersonalPlanner.Web.Extensions.SafeMarkdown.Render(item.Details)</div> }
+        <div class="panel-head"><div><h2>Checklist và chủ đề</h2><p data-check-label>@item.Progress% hoàn thành</p></div>
+            @if (item.Category.Kind == CategoryKind.Study) { <a class="btn btn-outline-secondary" asp-controller="Study" asp-action="Topic" asp-route-item="@item.Id">Thêm chủ đề</a> }
+        </div>
+        <progress class="planner-progress" data-check-progress max="100" value="@item.Progress"></progress>
+        @if (item.Checklist.Count == 0) { <p class="text-muted">Chưa có checklist cho công việc này.</p> }
+        @foreach (var row in item.Checklist.Where(x => x.ParentId == null).OrderBy(x => x.Position))
+        {
+            <article class="topic">
+                <label class="check-label"><input type="checkbox" data-check-id="@row.Id" checked="@row.IsDone" /> <strong>@row.Text</strong></label>
+                @if (row.PlannedMinutes is int minutes) { <small class="text-muted">@minutes phút</small> }
+                @if (!string.IsNullOrWhiteSpace(row.Theory)) { <div class="markdown">@PersonalPlanner.Web.Extensions.SafeMarkdown.Render(row.Theory)</div> }
+                @if (!string.IsNullOrWhiteSpace(row.Example)) { <p class="text-muted">@row.Example</p> }
+                @if (!string.IsNullOrWhiteSpace(row.Code)) { <partial name="_Code" model="@(new CodeBlockModel(row.CodeLanguage, row.Code))" /> }
+                @foreach (var child in item.Checklist.Where(x => x.ParentId == row.Id))
+                { <label class="check-label child-check"><input type="checkbox" data-check-id="@child.Id" checked="@child.IsDone" /> @(child.Kind == ChecklistKind.Exercise ? "Bài tập · " : "")@child.Text</label> }
+                @if (row.Kind == ChecklistKind.Topic) {
+                    <div class="toolbar"><a asp-controller="Study" asp-action="Topic" asp-route-item="@item.Id" asp-route-id="@row.Id">Sửa chủ đề</a>
+                        <form method="post" asp-controller="Study" asp-action="DeleteTopic" asp-route-item="@item.Id" asp-route-id="@row.Id" data-confirm="Xóa chủ đề và mục con?"><button class="btn btn-sm btn-outline-danger">Xóa chủ đề</button></form>
+                    </div>
+                }
+            </article>
+        }
+        @if (item.Resources.Count > 0)
+        {
+            <h2>Tài liệu</h2>
+            <ul>@foreach (var resource in item.Resources.Where(x => !x.IsFile && AiDocuments.IsWebUrl(x.Location)))
+                { <li><a href="@resource.Location" target="_blank" rel="noopener noreferrer">@resource.Name</a></li> }</ul>
+        }
+        @if (!string.IsNullOrWhiteSpace(item.Notes)) { <h2>Ghi chú</h2><p class="pre-text">@item.Notes</p> }
+    </section>
+    <aside class="stack">
+        <section class="card panel">
+            <h2>Tệp đính kèm</h2>
+            <form asp-controller="Study" asp-action="Upload" asp-route-item="@item.Id" method="post" enctype="multipart/form-data" class="form-stack">
+                <label for="attachment">PDF, TXT hoặc Markdown · tối đa 2 MB</label>
+                <input class="form-control" id="attachment" type="file" name="file" accept=".pdf,.txt,.md" required />
+                <button class="btn btn-outline-secondary">Đính kèm</button>
+            </form>
+            @foreach (var attachment in (IReadOnlyList<PersonalPlanner.Infrastructure.Services.AttachmentInfo>)ViewBag.Attachments)
+            {
+                <div class="list-line"><a asp-controller="Study" asp-action="Download" asp-route-id="@attachment.Id">@attachment.Name</a>
+                    <form method="post" asp-controller="Study" asp-action="DeleteAttachment" asp-route-id="@attachment.Id" data-confirm="Xóa tệp này?"><button class="btn btn-sm btn-outline-danger">Xóa tệp</button></form>
+                </div>
+            }
+        </section>
+        <section class="card panel">
+            <h2>Tiến độ công việc</h2>
+            <label class="check-label"><input type="checkbox" data-task-status="@item.Id" checked="@(item.State == TaskState.Completed)" /> Đã hoàn thành</label>
+            @if (item.Study != null) { <p class="text-muted">Hiểu bài @item.Study.Understanding/10</p> }
+            @if (item.ReminderAt is DateTime reminder) { <p class="text-muted">Nhắc lúc @PlannerTime.Local(reminder, Model.Zone).ToString("dd/MM HH:mm")</p> }
+        </section>
+        <section class="card panel">
+            <h2>Sao chép sang ngày khác</h2>
+            <form method="post" asp-action="Copy" class="form-stack">
+                <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="source" value="@day" />
+                <input type="date" class="form-control" name="target" value="@start.AddDays(1).ToString("yyyy-MM-dd")" aria-label="Ngày đích" required />
+                <label class="check-label"><input type="checkbox" name="acceptConflict" value="true" /> Cho phép trùng giờ</label>
+                <button class="btn btn-outline-secondary">Sao chép</button>
+            </form>
+            <form method="post" asp-action="Delete" asp-route-id="@item.Id" data-confirm="Xóa công việc này khỏi lịch?">
+                <input type="hidden" name="date" value="@day" /><button class="btn btn-outline-danger mt-3">Xóa công việc</button>
+            </form>
+        </section>
+    </aside>
+</div>
+</div>

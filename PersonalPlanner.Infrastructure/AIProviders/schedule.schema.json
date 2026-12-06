@@ -1,0 +1,176 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "enum": [
+        "1.0"
+      ]
+    },
+    "date": {
+      "type": "string"
+    },
+    "timeZone": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "scheduleItems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Study",
+              "Work",
+              "Rest",
+              "Sleep",
+              "Personal"
+            ]
+          },
+          "startAt": {
+            "type": "string"
+          },
+          "endAt": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "integer"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Medium",
+              "High",
+              "Urgent"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "objectives": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "durationMinutes": {
+                  "type": "integer"
+                },
+                "theory": {
+                  "type": "string"
+                },
+                "example": {
+                  "type": "string"
+                },
+                "codeLanguage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "codeSample": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "exercises": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "checklist": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "title",
+                "durationMinutes",
+                "theory",
+                "example",
+                "codeLanguage",
+                "codeSample",
+                "exercises",
+                "checklist"
+              ]
+            }
+          },
+          "checklist": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "category",
+          "type",
+          "startAt",
+          "endAt",
+          "durationMinutes",
+          "priority",
+          "description",
+          "objectives",
+          "topics",
+          "checklist",
+          "resources",
+          "notes"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "date",
+    "timeZone",
+    "title",
+    "summary",
+    "warnings",
+    "scheduleItems"
+  ]
+}

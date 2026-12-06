@@ -1,0 +1,38 @@
+@{
+    var current = ViewContext.RouteData.Values["controller"]?.ToString();
+    var area = ViewContext.RouteData.Values["area"]?.ToString();
+    var study = Context.Request.Query["study"] == "true";
+    var allDates = Context.Request.Query["allDates"] == "true";
+}
+<aside id="sidebar" class="sidebar" aria-label="Menu chính">
+    <a class="brand" asp-area="" asp-controller="Dashboard" asp-action="Index">
+        <span class="brand-icon"><i class="bi bi-calendar2-check"></i></span>
+        <span class="brand-copy"><strong>Personal Planner</strong><small>AI Study Manager</small></span>
+    </a>
+    <nav class="sidebar-nav" aria-label="Đi đến">
+        <span class="nav-section">Không gian cá nhân</span>
+        <a asp-area="" asp-controller="Dashboard" asp-action="Index" class="@(current == "Dashboard" ? "selected" : "")" title="Tổng quan"><i class="bi bi-grid-1x2"></i><span>Tổng quan</span></a>
+        <a asp-area="" asp-controller="Schedule" asp-action="Index" class="@(current == "Schedule" && !study && !allDates ? "selected" : "")" title="Lịch trình hôm nay"><i class="bi bi-calendar2-check"></i><span>Lịch trình hôm nay</span></a>
+        <a asp-area="" asp-controller="Calendar" asp-action="Index" asp-route-mode="timeGridWeek" class="@(current == "Calendar" && Context.Request.Query["mode"] == "timeGridWeek" ? "selected" : "")" title="Lịch tuần"><i class="bi bi-calendar-week"></i><span>Lịch tuần</span></a>
+        <a asp-area="" asp-controller="Calendar" asp-action="Index" asp-route-mode="dayGridMonth" class="@(current == "Calendar" && Context.Request.Query["mode"] != "timeGridWeek" ? "selected" : "")" title="Lịch tháng"><i class="bi bi-calendar3"></i><span>Lịch tháng</span></a>
+        <a asp-area="" asp-controller="AiSchedule" asp-action="Index" class="@(current == "AiSchedule" ? "selected" : "")" title="AI tạo lịch"><i class="bi bi-stars"></i><span>AI tạo lịch</span></a>
+        <a asp-area="" asp-controller="Schedule" asp-action="Index" asp-route-allDates="true" class="@(current == "Schedule" && !study && allDates ? "selected" : "")" title="Công việc"><i class="bi bi-list-check"></i><span>Công việc</span></a>
+        <span class="nav-section">Học tập và tiến độ</span>
+        <a asp-area="" asp-controller="Schedule" asp-action="Index" asp-route-study="true" class="@(current == "Schedule" && study ? "selected" : "")" title="Ca học"><i class="bi bi-journal-bookmark"></i><span>Ca học</span></a>
+        <a asp-area="" asp-controller="Category" asp-action="Index" class="@(current == "Category" ? "selected" : "")" title="Danh mục"><i class="bi bi-tags"></i><span>Danh mục</span></a>
+        <a asp-area="" asp-controller="Goal" asp-action="Index" class="@(current == "Goal" ? "selected" : "")" title="Mục tiêu"><i class="bi bi-bullseye"></i><span>Mục tiêu</span></a>
+        <a asp-area="" asp-controller="Focus" asp-action="Index" class="@(current == "Focus" ? "selected" : "")" title="Tập trung"><i class="bi bi-stopwatch"></i><span>Tập trung</span></a>
+        <a asp-area="" asp-controller="Journal" asp-action="Index" class="@(current == "Journal" ? "selected" : "")" title="Nhật ký học tập"><i class="bi bi-pencil-square"></i><span>Nhật ký học tập</span></a>
+        <a asp-area="" asp-controller="Analytics" asp-action="Index" class="@(current == "Analytics" ? "selected" : "")" title="Báo cáo"><i class="bi bi-bar-chart"></i><span>Báo cáo</span></a>
+        @if (User.IsInRole("Admin"))
+        {
+            <a asp-area="Admin" asp-controller="Overview" asp-action="Index" class="@(area == "Admin" ? "selected" : "")" title="Quản trị"><i class="bi bi-shield-lock"></i><span>Quản trị</span></a>
+        }
+    </nav>
+    <div class="sidebar-footer">
+        <a asp-area="" asp-controller="Profile" asp-action="Index" class="@(current == "Profile" ? "selected" : "")" title="Cài đặt"><i class="bi bi-gear"></i><span>Cài đặt</span></a>
+        <form method="post" asp-area="" asp-controller="Account" asp-action="Logout">
+            <button title="Đăng xuất"><i class="bi bi-box-arrow-right"></i><span>Đăng xuất</span></button>
+        </form>
+    </div>
+</aside>

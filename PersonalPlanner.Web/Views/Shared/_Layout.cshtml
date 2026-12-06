@@ -1,0 +1,48 @@
+@inject PersonalPlanner.Web.Extensions.CurrentUser Session
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    var member = User.Identity?.IsAuthenticated == true ? await Session.GetAsync() : null;
+    var theme = member?.DarkMode == true ? "dark" : "light";
+}
+<!doctype html>
+<html lang="vi" data-bs-theme="@theme">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken" />
+    <title>@ViewData["Title"] · Personal Planner</title>
+    <link rel="icon" type="image/png" href="~/favicon.png" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/vendor/icons.css" />
+    <link rel="stylesheet" href="~/vendor/sweetalert2.css" />
+    <link rel="stylesheet" href="~/vendor/highlight.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body data-zone="@(member?.TimeZone ?? PlannerTime.DefaultZone)">
+    <a class="skip-link" href="#main">Chuyển đến nội dung</a>
+    <div class="workspace">
+        @if (member != null)
+        {
+            <partial name="_Sidebar" />
+            <button class="nav-shade" type="button" data-sidebar aria-label="Đóng menu"></button>
+        }
+        <div class="app-main">
+            @if (member != null) { <partial name="_Header" model="member" /> }
+            <main id="main" class="page-content">
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+    <dialog class="task-drawer" data-task-drawer aria-labelledby="task-drawer-title">
+        <div class="drawer-header"><strong id="task-drawer-title">Chi tiết công việc</strong>
+            <form method="dialog"><button class="icon-btn" type="submit" aria-label="Đóng chi tiết"><i class="bi bi-x-lg" aria-hidden="true"></i></button></form>
+        </div>
+        <div class="drawer-body" data-task-drawer-content></div>
+    </dialog>
+    <partial name="_Toasts" />
+    <script src="~/vendor/sweetalert2.js" defer></script>
+    <script src="~/vendor/highlight.js" defer></script>
+    <script src="~/js/site.js" asp-append-version="true" defer></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

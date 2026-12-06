@@ -1,0 +1,55 @@
+@model ReviewInput
+@{
+    ViewData["Title"] = "Nhật ký học tập";
+    var subjects = (IReadOnlyList<Category>)ViewBag.Subjects;
+    var history = (IReadOnlyList<DailyReview>)ViewBag.History;
+    var day = Model.Day?.ToString("yyyy-MM-dd");
+}
+<div class="page-heading"><div><h1>Nhật ký học tập</h1><p>Ghi lại điều đã học và nội dung cần ôn.</p></div>
+    <form method="get" class="filter-bar"><input type="date" class="form-control" name="date" value="@day" aria-label="Ngày nhật ký" data-auto-submit /></form>
+</div>
+<div class="detail-grid">
+    <form method="post" asp-action="Save" class="card panel form-stack">
+        <h2>Đánh giá ngày @Model.Day?.ToString("dd/MM/yyyy")</h2><div asp-validation-summary="All" class="validation-summary"></div>
+        <input asp-for="Day" type="hidden" />
+        <div class="form-grid" data-rating-group>
+            @foreach (var subject in subjects)
+            {
+                var score = Model.Scores.GetValueOrDefault(subject.Id, 5);
+                <div class="rating"><label for="score-@subject.Id">@subject.Name</label>
+                    <input id="score-@subject.Id" type="range" min="0" max="10" class="form-range" data-rating name="Scores[@subject.Id]" value="@score" /><output>@score</output>
+                </div>
+            }
+            <p class="text-muted">Điểm môn học trung bình: <strong data-rating-average>—</strong></p>
+        </div>
+        <div class="form-grid">
+            <div class="rating"><label asp-for="Focus">Tập trung</label><input asp-for="Focus" type="range" min="0" max="10" class="form-range" data-rating /><output>@Model.Focus</output></div>
+            <div class="rating"><label asp-for="Energy">Năng lượng</label><input asp-for="Energy" type="range" min="0" max="10" class="form-range" data-rating /><output>@Model.Energy</output></div>
+            <div class="rating"><label asp-for="Understanding">Hiểu bài</label><input asp-for="Understanding" type="range" min="0" max="10" class="form-range" data-rating /><output>@Model.Understanding</output></div>
+            <div class="rating"><label asp-for="Satisfaction">Hài lòng</label><input asp-for="Satisfaction" type="range" min="0" max="10" class="form-range" data-rating /><output>@Model.Satisfaction</output></div>
+        </div>
+        <label asp-for="Learned">Hôm nay đã học được gì?</label><textarea asp-for="Learned" class="form-control" rows="2" maxlength="4000"></textarea>
+        <label asp-for="Unclear">Kiến thức nào chưa hiểu?</label><textarea asp-for="Unclear" class="form-control" rows="2" maxlength="4000"></textarea>
+        <label asp-for="Mistakes">Những lỗi sai khi viết code?</label><textarea asp-for="Mistakes" class="form-control" rows="2" maxlength="4000"></textarea>
+        <label asp-for="Vocabulary">Những từ tiếng Anh chưa nhớ?</label><textarea asp-for="Vocabulary" class="form-control" rows="2" maxlength="4000"></textarea>
+        <label asp-for="Distractions">Điều gì gây mất tập trung?</label><textarea asp-for="Distractions" class="form-control" rows="2" maxlength="4000"></textarea>
+        <label asp-for="Improvements">Ngày mai cần cải thiện gì?</label><textarea asp-for="Improvements" class="form-control" rows="2" maxlength="4000"></textarea>
+        <label asp-for="ToReview">Nội dung nào cần ôn lại?</label><textarea asp-for="ToReview" class="form-control" rows="2" maxlength="4000"></textarea>
+        <div class="toolbar"><button class="btn btn-primary">Lưu nhật ký</button>
+            @if (history.Any(x => DateOnly.FromDateTime(x.Day) == Model.Day)) { <a asp-action="Export" asp-route-date="@day" asp-route-format="md">Markdown</a><a asp-action="Export" asp-route-date="@day" asp-route-format="txt">TXT</a> }
+        </div>
+    </form>
+    <aside class="card panel">
+        <div class="panel-head"><div><h2>Nhật ký đã lưu</h2><p>Tìm theo nội dung ghi chú.</p></div></div>
+        <form method="get" class="filter-bar">
+            <input type="hidden" name="date" value="@day" /><input class="form-control flex-input" name="q" value="@ViewBag.Query" aria-label="Tìm trong nhật ký" type="search" maxlength="200" /><button class="btn btn-outline-secondary">Tìm</button>
+        </form>
+        @if (history.Count == 0) { <p class="text-muted spaced">Chưa tìm thấy nhật ký.</p> }
+        @foreach (var row in history)
+        {
+            <a class="history-row d-block" asp-action="Index" asp-route-date="@row.Day.ToString("yyyy-MM-dd")">
+                <strong>@row.Day.ToString("dd/MM/yyyy")</strong><p class="clamp">@row.Learned</p>
+            </a>
+        }
+    </aside>
+</div>

@@ -1,0 +1,17 @@
+@model DetailsPage
+@{
+    var item = Model.Item;
+    var start = PlannerTime.Local(item.StartsAt, Model.Zone);
+    var end = PlannerTime.Local(item.EndsAt, Model.Zone);
+    var state = item.StatusAt(DateTime.UtcNow);
+    var stateLabel = state switch {
+        TaskState.Pending => "Chưa bắt đầu", TaskState.Active => "Đang làm", TaskState.Paused => "Tạm dừng",
+        TaskState.Completed => "Hoàn thành", TaskState.Overdue => "Quá hạn", TaskState.Skipped => "Bỏ qua", _ => "Đã hoãn" };
+}
+<div class="task-row">
+    <span class="task-time"><strong>@start.ToString("HH:mm")</strong><small>@end.ToString("HH:mm") @(end.Date > start.Date ? "+1" : "")</small></span>
+    <span class="task-stripe" style="--category:@item.DisplayColor"></span>
+    <input type="checkbox" class="task-check" data-task-status="@item.Id" checked="@(item.State == TaskState.Completed)" aria-label="Đánh dấu hoàn thành @item.Title" />
+    <a class="task-title" asp-controller="Schedule" asp-action="Details" asp-route-id="@item.Id" data-task-panel><strong>@item.Title</strong><small>@item.Category.Name · @item.PlannedMinutes phút</small></a>
+    <span data-state-label class="status-pill @state.ToString().ToLowerInvariant()">@stateLabel</span>
+</div>

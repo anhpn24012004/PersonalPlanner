@@ -1,0 +1,6 @@
+@model CodeBlockModel
+@{
+    var language = Model.Language.ToLowerInvariant() switch { "c#" or "csharp" or "cs" => "csharp", "sql" => "sql", "json" => "json", _ => "plaintext" };
+}
+<div class="code-box"><div class="code-toolbar"><span>@(language == "csharp" ? "C#" : language.ToUpperInvariant())</span><button type="button" data-copy-code class="btn btn-sm btn-outline-secondary"><i class="bi bi-copy"></i> Sao chép</button></div>
+<pre><code class="language-@language">@Model.Code</code></pre></div>

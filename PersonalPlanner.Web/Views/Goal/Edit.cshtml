@@ -1,0 +1,26 @@
+@model GoalInput
+@{
+    ViewData["Title"] = (int)ViewBag.Id == 0 ? "Tạo mục tiêu" : "Sửa mục tiêu";
+    var categories = (IReadOnlyList<Category>)ViewBag.Categories; var rows = (IReadOnlyList<ScheduleItem>)ViewBag.Schedule;
+    var zone = (string)ViewBag.Zone;
+}
+<div class="page-heading"><div><h1>@ViewData["Title"]</h1><p>Chọn chỉ tiêu và các công việc đóng góp cho mục tiêu.</p></div><a asp-action="Index" class="btn btn-outline-secondary">Về mục tiêu</a></div>
+<form method="post" asp-action="Edit" asp-route-id="@((int)ViewBag.Id == 0 ? null : (int?)ViewBag.Id)" class="card panel form-stack edit-form">
+    <div asp-validation-summary="All" class="validation-summary"></div>
+    <label asp-for="Title">Tên mục tiêu</label><input asp-for="Title" required class="form-control" />
+    <label asp-for="Description">Mô tả</label><textarea asp-for="Description" class="form-control" rows="3"></textarea>
+    <div class="form-grid">
+        <div><label asp-for="Start">Bắt đầu</label><input asp-for="Start" type="date" class="form-control" required /></div>
+        <div><label asp-for="Due">Hạn chót</label><input asp-for="Due" type="date" class="form-control" required /></div>
+        <div><label asp-for="Period">Chu kỳ</label><select asp-for="Period" class="form-select"><option value="Day">Ngày</option><option value="Week">Tuần</option><option value="Month">Tháng</option><option value="Year">Năm</option><option value="Custom">Tùy chỉnh</option></select></div>
+        <div><label asp-for="CategoryId">Danh mục</label><select asp-for="CategoryId" class="form-select"><option value="">Mọi danh mục</option>@foreach(var cat in categories){<option value="@cat.Id">@cat.Name</option>}</select></div>
+        <div><label asp-for="Metric">Đơn vị</label><select asp-for="Metric" class="form-select"><option value="Minutes">Phút thực tế</option><option value="CompletedTasks">Công việc hoàn thành</option><option value="Milestones">Cột mốc</option></select></div>
+        <div><label asp-for="Target">Chỉ tiêu</label><input asp-for="Target" type="number" min="1" class="form-control" required /></div>
+    </div>
+    <label asp-for="Milestones">Cột mốc · một mục mỗi dòng</label><textarea asp-for="Milestones" class="form-control" rows="4"></textarea>
+    <fieldset><legend>Công việc liên kết</legend><div class="check-scroll">
+        @if(rows.Count == 0) { <p class="text-muted">Chưa có công việc gần kỳ mục tiêu.</p> }
+        @foreach(var item in rows) { <label class="check-label"><input type="checkbox" name="LinkedItems" value="@item.Id" checked="@Model.LinkedItems.Contains(item.Id)" /> @PlannerTime.Local(item.StartsAt, zone).ToString("dd/MM") · @item.Title</label> }
+    </div></fieldset>
+    <div><button class="btn btn-primary">Lưu mục tiêu</button></div>
+</form>

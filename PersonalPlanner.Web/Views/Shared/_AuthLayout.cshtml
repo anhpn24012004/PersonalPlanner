@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · Personal Planner</title>
+    <link rel="icon" type="image/png" href="~/favicon.png" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/vendor/icons.css" />
+    <link rel="stylesheet" href="~/vendor/sweetalert2.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="auth-body">
+    <div class="auth-frame">
+        <aside class="auth-pattern">
+            <div class="auth-brand"><span class="brand-icon"><i class="bi bi-calendar2-check"></i></span><strong>Personal Planner</strong></div>
+            <div class="auth-copy"><p>AI Study Manager</p><h2>Lên lịch học.<br />Theo dõi tiến độ.</h2>
+                <p>Một nơi cho lịch cá nhân, ca học và mục tiêu của bạn.</p>
+            </div>
+            <div class="auth-calendar" aria-hidden="true">
+                <i class="bi bi-calendar-week"></i><div></div><div></div><div></div><div></div><div></div><div></div>
+            </div>
+        </aside>
+        <main class="auth-content">@RenderBody()</main>
+    </div>
+    <partial name="_Toasts" />
+    <script src="~/vendor/sweetalert2.js" defer></script>
+    <script src="~/js/site.js" asp-append-version="true" defer></script>
+</body>
+</html>

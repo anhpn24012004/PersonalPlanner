@@ -1,0 +1,100 @@
+@model DashboardPage
+@inject PersonalPlanner.Web.Extensions.CurrentUser Session
+@{
+    ViewData["Title"] = "Tổng quan";
+    var member = await Session.GetAsync();
+    var firstName = member.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? member.UserName;
+    var day = Model.Day.ToString("dddd, dd/MM/yyyy", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+}
+<div class="dashboard" data-dashboard data-chart-json="@System.Text.Json.JsonSerializer.Serialize(Model.Charts, AiDocuments.Json)">
+    <div class="page-heading">
+        <div><div class="eyebrow"><i class="bi bi-calendar3"></i> @day</div>
+            <h1>Xin chào, @firstName</h1><p>Xem lịch, theo dõi thời gian học và tiến độ của bạn.</p>
+        </div>
+        <div class="page-actions">
+            <form method="get" class="compact-form"><input class="form-control" type="date" name="date" value="@Model.Day.ToString("yyyy-MM-dd")" aria-label="Ngày dashboard" data-auto-submit /></form>
+            <a class="btn btn-primary" asp-controller="Schedule" asp-action="Edit" asp-route-start="@Model.Day.ToString("yyyy-MM-dd")T08:00"><i class="bi bi-plus-lg"></i> Thêm công việc</a>
+        </div>
+    </div>
+    <section class="welcome-banner">
+        <div class="welcome-copy">
+            <div class="hero-icon"><i class="bi bi-stars"></i></div>
+            <h2>Lên lịch học cùng AI</h2>
+            <p>Mô tả mục tiêu và thời gian rảnh. Xem trước lịch AI đề xuất rồi chỉnh sửa trước khi lưu.</p>
+            <a class="btn btn-primary" asp-controller="AiSchedule" asp-action="Index" asp-route-date="@Model.Day.ToString("yyyy-MM-dd")"><i class="bi bi-stars"></i> Tạo lịch với AI</a>
+            <form class="inline" method="post" asp-controller="AiSchedule" asp-action="Sample">
+                <button class="btn btn-soft" type="submit">Thử lịch mẫu 07/12</button>
+            </form>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+            <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
+            <div class="art-calendar"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="art-spark"><i class="bi bi-stars"></i></div><div class="art-check"><i class="bi bi-check-lg"></i></div>
+        </div>
+    </section>
+    <section class="metric-grid" aria-label="Chỉ số trong ngày">
+        @foreach (var metric in Model.Metrics) { <partial name="_Metric" model="metric" /> }
+    </section>
+    <div class="dashboard-grid">
+        <section class="card panel">
+            <div class="panel-head"><div><h2>Hoạt động học tập</h2><p>Thời gian học trong 7 ngày gần nhất</p></div>
+                <label class="visually-hidden" for="chart-view">Loại biểu đồ</label>
+                <select id="chart-view" class="form-select compact-select" data-chart-view><option value="bar">Theo ngày</option><option value="line">Xu hướng</option></select>
+            </div>
+            <div class="chart-box"><canvas data-activity aria-label="Biểu đồ học dự kiến và thực tế" role="img"></canvas></div>
+            <div class="chart-legend"><span><i class="swatch purple"></i> Dự kiến</span><span><i class="swatch lavender"></i> Thực tế</span></div>
+        </section>
+        <section class="card panel">
+            <div class="panel-head"><div><h2>Phân bổ thời gian</h2><p>Theo danh mục trong ngày</p></div><i class="bi bi-pie-chart panel-icon"></i></div>
+            <div class="donut-wrap">
+                <div class="donut"><canvas data-distribution aria-label="Biểu đồ phân bổ thời gian" role="img"></canvas><div class="donut-label"><strong data-total>0</strong><small>phút</small></div></div>
+                <div data-distribution-legend class="chart-items"></div>
+            </div>
+            <div class="mini-stats"><div><small>Làm việc</small><strong data-work>0 phút</strong></div><div><small>Nghỉ ngơi</small><strong data-rest>0 phút</strong></div><div><small>Ngủ</small><strong data-sleep>0 phút</strong></div></div>
+        </section>
+    </div>
+    <div class="dashboard-grid">
+        <section class="card panel">
+            <div class="panel-head"><div><h2>Lịch trong ngày</h2><p>@Model.Items.Count công việc</p></div><a asp-controller="Schedule" asp-action="Index" asp-route-date="@Model.Day.ToString("yyyy-MM-dd")">Xem tất cả</a></div>
+            @if (Model.Items.Count == 0)
+            {
+                <div class="empty-state"><span class="mini-icon"><i class="bi bi-calendar2"></i></span><strong>Chưa có công việc</strong><p>Thêm công việc đầu tiên hoặc mở lịch mẫu.</p>
+                    <a class="btn btn-outline-secondary" asp-controller="Schedule" asp-action="Edit" asp-route-start="@Model.Day.ToString("yyyy-MM-dd")T08:00">Thêm vào lịch</a>
+                </div>
+            }
+            else
+            {
+                @foreach (var item in Model.Items.Take(7)) { <partial name="_TaskRow" model="@(new DetailsPage(item, Model.Zone))" /> }
+            }
+        </section>
+        <div class="stack">
+            <section class="card panel">
+                <div class="panel-head"><div><h2>Việc sắp tới</h2><p>@(Model.Current == null ? "Hiện chưa có việc đang diễn ra." : "Đang diễn ra · " + Model.Current.Title)</p></div><i class="bi bi-clock panel-icon"></i></div>
+                @if (Model.Next is { } next)
+                {
+                    <a asp-controller="Schedule" asp-action="Details" asp-route-id="@next.Id"><strong>@next.Title</strong></a>
+                    <p class="text-muted" data-countdown="@PlannerTime.IsoUtc(next.StartsAt)"></p>
+                }
+                else { <p class="text-muted mb-0">Không có việc sắp tới trong ngày đã chọn.</p> }
+            </section>
+            <section class="card panel">
+                <div class="panel-head"><div><h2>Mục tiêu trong ngày</h2><p>Theo các công việc đã liên kết</p></div><a asp-controller="Goal" asp-action="Index">Mục tiêu</a></div>
+                @if (Model.Goals.Count == 0) { <p class="text-muted mb-0">Chưa có mục tiêu cho ngày này.</p> }
+                @foreach (var goal in Model.Goals)
+                {
+                    <div class="goal-line"><strong>@goal.Title</strong><span>@goal.Progress%</span></div>
+                    <progress class="planner-progress" value="@goal.Progress" max="100"></progress>
+                }
+            </section>
+            <section class="card panel"><h2>Gợi ý cho ngày này</h2><p class="text-muted mb-0">@Model.Insight</p></section>
+        </div>
+    </div>
+    <section class="card panel">
+        <div class="panel-head"><div><h2>Nhịp học tập</h2><p>35 ngày gần nhất · <span data-streak>0</span> ngày học liên tục</p></div></div>
+        <div class="heatmap" data-heatmap></div>
+    </section>
+</div>
+@section Scripts {
+    <script src="~/vendor/chart.umd.js" defer></script>
+    <script src="~/js/charts.js" asp-append-version="true" defer></script>
+}

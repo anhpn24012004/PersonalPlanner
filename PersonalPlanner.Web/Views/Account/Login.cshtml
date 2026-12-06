@@ -1,0 +1,23 @@
+@model LoginInput
+@{ ViewData["Title"] = "Đăng nhập"; }
+<h1>Đăng nhập</h1>
+<p class="text-muted">Mở không gian học tập của bạn.</p>
+<form method="post" asp-action="Login" class="form-stack">
+    <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+    <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+    <label asp-for="Identifier">Username hoặc email</label>
+    <input asp-for="Identifier" class="form-control" autocomplete="username" autofocus maxlength="254" required />
+    <span asp-validation-for="Identifier"></span>
+    <label asp-for="Password">Mật khẩu</label>
+    <div class="password-field">
+        <input asp-for="Password" class="form-control" autocomplete="current-password" required />
+        <button type="button" data-password aria-label="Hiện mật khẩu"><i class="bi bi-eye"></i></button>
+    </div>
+    <span asp-validation-for="Password"></span>
+    <div class="auth-options">
+        <label class="check-label"><input asp-for="RememberMe" /> Ghi nhớ đăng nhập</label>
+        <a asp-action="Forgot">Quên mật khẩu?</a>
+    </div>
+    <button class="btn btn-primary btn-wide">Đăng nhập</button>
+</form>
+<p class="auth-switch">Chưa có tài khoản? <a asp-action="Register">Tạo tài khoản</a></p>

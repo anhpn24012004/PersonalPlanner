@@ -1,0 +1,66 @@
+@model AiPage
+@{ ViewData["Title"] = "AI tạo lịch"; }
+<div class="page-heading"><div><div class="eyebrow"><i class="bi bi-stars"></i> Trợ lý lập kế hoạch</div><h1>Tạo lịch trình thông minh với AI</h1><p>Viết yêu cầu bằng tiếng Việt và duyệt lịch trước khi lưu.</p></div>
+    <a class="btn btn-outline-secondary" asp-action="Import"><i class="bi bi-braces"></i> Nhập JSON</a>
+</div>
+@if (Model.Provider == "Mock") { <div class="callout warning"><i class="bi bi-info-circle"></i> <strong>Chế độ mô phỏng.</strong> Kết quả dùng lịch mẫu, không gọi dịch vụ AI.</div> }
+<div class="detail-grid">
+    <section class="card panel">
+        <div class="panel-head"><div><h2>Yêu cầu của bạn</h2><p>Thêm các yêu cầu riêng nếu bạn cần.</p></div>
+            <button type="button" data-sample-prompt class="btn btn-outline-secondary">Dùng prompt mẫu</button></div>
+        <form asp-action="Generate" method="post" class="form-stack" data-ai-generate="/ai/generate-json">
+            <div asp-validation-summary="All" class="validation-summary"></div><div data-ai-error class="validation-summary" role="alert"></div>
+            <label asp-for="Input.Prompt">Bạn muốn sắp xếp ngày này thế nào?</label>
+            <textarea asp-for="Input.Prompt" class="form-control" maxlength="6000" minlength="10" rows="7" data-prompt required placeholder="Ví dụ: chia 3 giờ IELTS thành 2 ca, có thời gian ăn trưa và nghỉ giữa ca."></textarea>
+            <div class="form-grid"><div><label asp-for="Input.Date">Ngày lập lịch</label><input asp-for="Input.Date" type="date" class="form-control" required data-prompt-date /></div>
+                <div><label asp-for="Input.Detail">Mức chi tiết</label><select asp-for="Input.Detail" class="form-select"><option value="">Tự chọn</option><option>Cơ bản</option><option>Chi tiết theo chủ đề</option></select></div></div>
+            <details>
+                <summary>Tùy chọn giờ sinh hoạt và mục tiêu</summary>
+                <div class="form-grid">
+                    <div><label asp-for="Input.Wake">Thức dậy</label><input asp-for="Input.Wake" type="time" class="form-control" /></div>
+                    <div><label asp-for="Input.Sleep">Đi ngủ</label><input asp-for="Input.Sleep" type="time" class="form-control" /></div>
+                    <div><label asp-for="Input.Breakfast">Ăn sáng</label><input asp-for="Input.Breakfast" type="time" class="form-control" /></div>
+                    <div><label asp-for="Input.Lunch">Ăn trưa</label><input asp-for="Input.Lunch" type="time" class="form-control" /></div>
+                    <div><label asp-for="Input.Dinner">Ăn tối</label><input asp-for="Input.Dinner" type="time" class="form-control" /></div>
+                    <div><label asp-for="Input.Nap">Nghỉ trưa</label><input asp-for="Input.Nap" type="time" class="form-control" /></div>
+                    <div><label asp-for="Input.BreakMinutes">Phút nghỉ giữa ca</label><input asp-for="Input.BreakMinutes" type="number" min="0" max="120" class="form-control" /></div>
+                    <div><label asp-for="Input.Subjects">Môn học ưu tiên</label><input asp-for="Input.Subjects" class="form-control" maxlength="200" /></div>
+                </div>
+                <label asp-for="Input.Goals">Mục tiêu học tập</label><textarea asp-for="Input.Goals" class="form-control" rows="2" maxlength="500"></textarea>
+            </details>
+            <label class="check-label"><input asp-for="Input.IncludeExisting" /> Gửi các khung giờ đã bận của ngày này</label>
+            <div class="toolbar"><button class="btn btn-primary"><i class="bi bi-stars"></i> Tạo bản nháp</button><small>Đã dùng @Model.Quota.Used/@Model.Quota.Limit lượt hôm nay</small></div>
+        </form>
+    </section>
+    <aside class="stack">
+        <section class="card panel">
+            <div class="panel-head"><div><h2>Bản nháp chưa lưu vào lịch</h2></div><i class="bi bi-file-earmark-text panel-icon" aria-hidden="true"></i></div>
+            @if (Model.Drafts.Count == 0) { <p class="text-muted mb-0">Chưa có bản nháp.</p> }
+            @foreach (var draft in Model.Drafts)
+            { <a class="list-line" asp-action="Draft" asp-route-id="@draft.Id"><strong>@draft.Day.ToString("dd/MM/yyyy")</strong><small>@draft.Source</small></a> }
+        </section>
+        <section class="card panel">
+            <div class="panel-head"><div><h2>Lịch sử prompt</h2><p>@Model.Provider</p></div><i class="bi bi-clock-history panel-icon"></i></div>
+            @if (Model.History.Count == 0) { <div class="empty-state"><p>Chưa có yêu cầu AI đã lưu.</p></div> }
+            @foreach (var entry in Model.History)
+            {
+                <article class="history-row">
+                    <strong>@entry.Day.ToString("dd/MM/yyyy")</strong><small>@entry.Status · @entry.Provider</small>
+                    <p class="clamp">@entry.Prompt</p>
+                    <div class="toolbar">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-reuse-prompt="@entry.Prompt" data-reuse-date="@entry.Day.ToString("yyyy-MM-dd")">Dùng lại</button>
+                        @if (entry.DraftId is Guid draft) { <a asp-action="Draft" asp-route-id="@draft">Bản nháp</a> }
+                        <form asp-action="DeleteHistory" asp-route-id="@entry.Id" method="post" data-confirm="Xóa prompt khỏi lịch sử?"><button class="btn btn-sm btn-outline-danger">Xóa</button></form>
+                    </div>
+                </article>
+            }
+            @if (Model.Page > 1 || Model.History.Count == 20) { <div class="toolbar">
+                @if (Model.Page > 1) { <a asp-route-page="@(Model.Page - 1)">Trang trước</a> }
+                @if (Model.History.Count == 20) { <a asp-route-page="@(Model.Page + 1)">Trang tiếp</a> }
+            </div> }
+        </section>
+        <section class="card panel"><h2>Lịch mẫu 07/12/2026</h2><p class="text-muted">22 công việc với 9 giờ IELTS, SQL, .NET và OOP.</p>
+            <form method="post" asp-action="Sample"><button class="btn btn-soft">Xem lịch mẫu</button></form>
+        </section>
+    </aside>
+</div>

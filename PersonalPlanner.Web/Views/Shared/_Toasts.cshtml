@@ -1,0 +1,4 @@
+<div id="toast-area" class="toast-area" aria-live="polite">
+    @if (TempData["Notice"] is string notice) { <div class="planner-toast success" role="status"><i class="bi bi-check-circle"></i><span>@notice</span><button type="button" data-close-toast aria-label="Đóng"><i class="bi bi-x-lg"></i></button></div> }
+    @if (TempData["Error"] is string error) { <div class="planner-toast danger" role="alert"><i class="bi bi-exclamation-circle"></i><span>@error</span><button type="button" data-close-toast aria-label="Đóng"><i class="bi bi-x-lg"></i></button></div> }
+</div>

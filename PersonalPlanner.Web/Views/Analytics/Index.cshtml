@@ -1,0 +1,24 @@
+@model PersonalPlanner.Web.Controllers.AnalyticsPage
+@{ ViewData["Title"] = "Thống kê và báo cáo"; }
+<div class="page-heading"><div><h1>Thống kê và báo cáo</h1><p>So sánh lịch đã lập và thời gian thực tế.</p></div></div>
+<section class="card panel toolbar-card">
+    <form method="get" class="filter-bar">
+        <div><label for="from">Từ ngày</label><input class="form-control" id="from" name="from" type="date" value="@Model.From.ToString("yyyy-MM-dd")" /></div>
+        <div><label for="through">Đến ngày</label><input class="form-control" id="through" name="through" type="date" value="@Model.Through.ToString("yyyy-MM-dd")" /></div>
+        <div><label for="period">Kỳ báo cáo</label><select class="form-select" id="period" name="period"><option value="">Tùy chỉnh</option><option value="day">Ngày</option><option value="week">7 ngày</option><option value="month">Tháng</option><option value="year">Năm</option></select></div>
+        <button class="btn btn-primary">Cập nhật</button>
+    </form>
+</section>
+<section class="metric-grid">
+    @foreach (var metric in Model.Metrics) { <partial name="_Metric" model="metric" /> }
+</section>
+<div class="dashboard-grid" data-dashboard data-chart-json="@System.Text.Json.JsonSerializer.Serialize(Model.Chart, AiDocuments.Json)">
+    <section class="card panel"><div class="panel-head"><div><h2>Dự kiến và thực tế</h2><p>Thời gian học (phút)</p></div></div><div class="chart-box"><canvas data-activity aria-label="Biểu đồ kế hoạch và thực tế"></canvas></div><div class="chart-legend"><span><i class="swatch purple"></i> Dự kiến</span><span><i class="swatch lavender"></i> Thực tế</span></div></section>
+    <section class="card panel"><div class="panel-head"><div><h2>Theo môn học</h2><p>Thời gian học thực tế</p></div></div><div class="donut-wrap"><div class="donut"><canvas data-distribution aria-label="Thời gian học theo môn"></canvas><div class="donut-label"><strong data-total></strong><small>phút</small></div></div><div data-distribution-legend class="chart-items"></div></div></section>
+</div>
+<section class="card panel"><div class="panel-head"><div><h2>Xuất báo cáo</h2><p>@Model.From.ToString("dd/MM/yyyy") – @Model.Through.ToString("dd/MM/yyyy")</p></div></div>
+    <div class="toolbar">@foreach (var format in new[] { "xlsx", "csv", "pdf", "json" }) {
+        <a asp-action="Export" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-through="@Model.Through.ToString("yyyy-MM-dd")" asp-route-format="@format" class="btn btn-outline-secondary"><i class="bi bi-download"></i> @format.ToUpperInvariant()</a>
+    }</div>
+</section>
+@section Scripts { <script src="~/vendor/chart.umd.js" defer></script><script src="~/js/charts.js" asp-append-version="true" defer></script> }

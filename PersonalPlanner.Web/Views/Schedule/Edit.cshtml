@@ -1,0 +1,46 @@
+@model EditPage
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Thêm công việc" : "Sửa công việc";
+}
+<div class="page-heading"><div><h1>@ViewData["Title"]</h1><p>Chọn ngày kết thúc riêng cho công việc qua nửa đêm.</p></div><a class="btn btn-outline-secondary" asp-action="Index">Về lịch trình</a></div>
+<form method="post" asp-action="Edit" asp-route-id="@(Model.Id == 0 ? null : Model.Id)" class="card panel form-stack edit-form">
+    <div asp-validation-summary="All" class="validation-summary"></div>
+    <label asp-for="Input.Title">Tiêu đề</label><input class="form-control" asp-for="Input.Title" maxlength="200" required />
+    <div class="form-grid">
+        <div><label asp-for="Input.CategoryId">Danh mục</label><select class="form-select" asp-for="Input.CategoryId" required>
+            @foreach (var row in Model.Categories) { <option value="@row.Id">@row.Name</option> }
+        </select></div>
+        <div><label asp-for="Input.Priority">Ưu tiên</label><select class="form-select" asp-for="Input.Priority">
+            @foreach (var (value, label) in PersonalPlanner.Web.Extensions.DisplayNames.Priorities) { <option value="@value">@label</option> }
+        </select></div>
+        <div><label asp-for="Input.Start">Bắt đầu</label><input class="form-control" asp-for="Input.Start" type="datetime-local" data-duration-start required /></div>
+        <div><label asp-for="Input.End">Kết thúc</label><input class="form-control" asp-for="Input.End" type="datetime-local" data-duration-end required /></div>
+        <div><label asp-for="Input.ActualMinutes">Phút thực tế</label><input class="form-control" asp-for="Input.ActualMinutes" type="number" min="0" max="44640" /></div>
+        <div><label asp-for="Input.State">Trạng thái</label><select class="form-select" asp-for="Input.State">
+            @foreach (var (value, label) in PersonalPlanner.Web.Extensions.DisplayNames.Status) { <option value="@value">@label</option> }
+        </select></div>
+        <div><label asp-for="Input.Reminder">Nhắc việc lúc</label><input class="form-control" asp-for="Input.Reminder" type="datetime-local" /></div>
+        <div><label asp-for="Input.Color">Màu riêng (tùy chọn)</label><input class="form-control" asp-for="Input.Color" placeholder="#4385E0" maxlength="7" /></div>
+        @if (Model.Id == 0)
+        {
+            <div><label asp-for="Input.Repeat">Lặp lịch</label><select class="form-select" asp-for="Input.Repeat">
+                <option value="None">Không lặp</option><option value="Daily">Hàng ngày</option><option value="Weekly">Hàng tuần</option><option value="Monthly">Hàng tháng</option>
+            </select></div>
+            <div><label asp-for="Input.RepeatUntil">Lặp đến ngày (mặc định 90 ngày)</label><input class="form-control" asp-for="Input.RepeatUntil" type="date" /></div>
+        }
+    </div>
+    <p data-duration-output class="text-muted"></p>
+    <label asp-for="Input.Description">Mô tả</label><textarea asp-for="Input.Description" class="form-control" rows="2"></textarea>
+    <label asp-for="Input.Details">Chi tiết hoặc lý thuyết (Markdown)</label><textarea asp-for="Input.Details" class="form-control" rows="4"></textarea>
+    <label asp-for="Input.Objective">Mục tiêu ca học</label><textarea asp-for="Input.Objective" class="form-control" rows="2"></textarea>
+    <div class="form-grid">
+        <div><label asp-for="Input.Language">Ngôn ngữ mã</label><select asp-for="Input.Language" class="form-select"><option value="">Văn bản</option><option value="csharp">C#</option><option value="sql">SQL</option><option value="json">JSON</option></select></div>
+        <div><label asp-for="Input.Understanding">Mức hiểu bài (0–10)</label><input asp-for="Input.Understanding" type="number" min="0" max="10" class="form-control" /></div>
+    </div>
+    <label asp-for="Input.Code">Mã ví dụ</label><textarea asp-for="Input.Code" class="form-control mono" rows="4"></textarea>
+    <label asp-for="Input.Checklist">Checklist · một mục mỗi dòng</label><textarea asp-for="Input.Checklist" class="form-control" rows="4"></textarea>
+    <label asp-for="Input.Resources">Tài liệu · một URL mỗi dòng</label><textarea asp-for="Input.Resources" class="form-control" rows="3"></textarea>
+    <label asp-for="Input.Notes">Ghi chú</label><textarea asp-for="Input.Notes" class="form-control" rows="3"></textarea>
+    <label class="check-label"><input asp-for="Input.AcceptConflict" /> Vẫn lưu nếu có trùng giờ</label>
+    <div><button class="btn btn-primary"><i class="bi bi-check2"></i> Lưu công việc</button></div>
+</form>

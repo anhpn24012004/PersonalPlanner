@@ -1,0 +1,12 @@
+@model IReadOnlyList<ScheduleTemplate>
+@{ ViewData["Title"] = "Mẫu lịch"; }
+<div class="page-heading"><div><h1>Mẫu lịch</h1><p>Áp dụng lại lịch đã lưu vào ngày khác.</p></div><a class="btn btn-outline-secondary" asp-action="Index">Về lịch trình</a></div>
+<section class="card panel">
+    @if (Model.Count == 0) { <div class="empty-state"><strong>Chưa có mẫu lịch</strong><p>Lưu một ngày có công việc từ trang lịch trình.</p></div> }
+    @foreach (var row in Model)
+    {
+        <form asp-action="Template" asp-route-id="@row.Id" method="post" class="filter-bar list-line">
+            <strong>@row.Name</strong><input class="form-control" type="date" name="date" required aria-label="Ngày sử dụng mẫu" /><button class="btn btn-primary">Xem trước mẫu</button>
+        </form>
+    }
+</section>

@@ -1,0 +1,47 @@
+@model ProfilePage
+@{ ViewData["Title"] = "Cài đặt"; }
+<div class="page-heading"><div><h1>Cài đặt tài khoản</h1><p>Quản lý hồ sơ, bảo mật và tùy chọn hiển thị.</p></div></div>
+<div class="detail-grid">
+    <div class="stack">
+        <form method="post" asp-action="Save" class="card panel form-stack">
+            <h2>Hồ sơ và tùy chọn</h2><div asp-validation-summary="All" class="validation-summary"></div>
+            <label asp-for="Input.FullName">Họ và tên</label><input asp-for="Input.FullName" class="form-control" required />
+            <label asp-for="Input.TimeZone">Múi giờ IANA</label><input asp-for="Input.TimeZone" class="form-control" placeholder="Asia/Ho_Chi_Minh" required />
+            <label class="check-label"><input asp-for="Input.DarkMode" /> Giao diện tối</label>
+            <label class="check-label"><input asp-for="Input.NotificationsEnabled" /> Nhắc việc trong trình duyệt</label>
+            <div><button class="btn btn-primary">Lưu hồ sơ</button></div>
+        </form>
+        <section class="card panel">
+            <div class="panel-head"><div><h2>Ảnh đại diện</h2><p>PNG tối đa 1 MB.</p></div>
+                @if (Model.Avatar) { <img class="avatar profile-avatar" src="@Url.Action("Avatar")" alt="Ảnh đại diện hiện tại" /> }</div>
+            <form asp-action="Upload" method="post" enctype="multipart/form-data" class="filter-bar">
+                <input class="form-control flex-input" type="file" name="file" accept=".png,image/png" aria-label="Ảnh đại diện PNG" required /><button class="btn btn-outline-secondary">Đổi ảnh</button>
+            </form>
+        </section>
+        <section class="card panel">
+            <h2>Phiên đăng nhập</h2>
+            @foreach (var entry in Model.History) { <div class="list-line"><strong>@entry.EventType</strong><span>@PlannerTime.Local(entry.CreatedAt, (string)ViewBag.SavedZone).ToString("dd/MM/yyyy HH:mm:ss")</span></div> }
+            <form asp-controller="Account" asp-action="LogoutAll" method="post" class="mt-3" data-confirm="Đăng xuất khỏi mọi thiết bị?"><button class="btn btn-outline-secondary">Đăng xuất tất cả thiết bị</button></form>
+        </section>
+    </div>
+    <aside class="stack">
+        <section class="card panel">
+            <h2>Email</h2><p>@Model.Email</p><p class="text-muted">@(Model.Verified ? "Đã xác thực" : "Chưa xác thực")</p>
+            @if (!Model.Verified) { <form asp-controller="Account" asp-action="Verify" method="post"><button class="btn btn-outline-secondary">Gửi liên kết xác thực</button></form> }
+        </section>
+        <form asp-action="Password" method="post" class="card panel form-stack">
+            <h2>Đổi mật khẩu</h2>
+            <label for="current">Mật khẩu hiện tại</label><input class="form-control" id="current" name="Current" type="password" autocomplete="current-password" required />
+            <label for="new">Mật khẩu mới</label><input class="form-control" id="new" name="New" type="password" autocomplete="new-password" minlength="8" required />
+            <label for="confirm">Xác nhận mật khẩu mới</label><input class="form-control" id="confirm" name="Confirm" type="password" autocomplete="new-password" required />
+            <button class="btn btn-outline-secondary">Đổi mật khẩu</button>
+        </form>
+        @if (!User.IsInRole("Admin"))
+        {
+            <form asp-action="Delete" method="post" class="card panel form-stack" data-confirm="Xóa vĩnh viễn tài khoản và dữ liệu cá nhân?">
+                <h2>Xóa tài khoản</h2><label for="deletePassword">Xác nhận mật khẩu</label><input id="deletePassword" class="form-control" type="password" name="password" autocomplete="current-password" required />
+                <button class="btn btn-outline-danger">Xóa tài khoản</button>
+            </form>
+        }
+    </aside>
+</div>

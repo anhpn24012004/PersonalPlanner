@@ -1,0 +1,16 @@
+@model StudyInput
+@{ ViewData["Title"] = (int)ViewBag.Id == 0 ? "Thêm chủ đề" : "Sửa chủ đề"; }
+<div class="page-heading"><div><h1>@ViewData["Title"]</h1><p>Chia ca học thành lý thuyết, ví dụ và thực hành.</p></div>
+    <a class="btn btn-outline-secondary" asp-controller="Schedule" asp-action="Details" asp-route-id="@ViewBag.Item">Về ca học</a></div>
+<form asp-action="Topic" asp-route-item="@ViewBag.Item" asp-route-id="@((int)ViewBag.Id == 0 ? null : (int?)ViewBag.Id)" method="post" class="card panel form-stack edit-form">
+    <div asp-validation-summary="All" class="validation-summary"></div>
+    <label asp-for="Title">Chủ đề</label><input asp-for="Title" class="form-control" maxlength="500" required />
+    <label asp-for="Minutes">Thời lượng (phút)</label><input asp-for="Minutes" class="form-control" type="number" min="1" max="1440" required />
+    <label asp-for="Theory">Lý thuyết (Markdown)</label><textarea asp-for="Theory" class="form-control" rows="4"></textarea>
+    <label asp-for="Example">Ví dụ</label><textarea asp-for="Example" class="form-control" rows="3"></textarea>
+    <label asp-for="CodeLanguage">Ngôn ngữ</label><select asp-for="CodeLanguage" class="form-select"><option value="">Văn bản</option><option value="C#">C#</option><option value="SQL">SQL</option><option value="JSON">JSON</option></select>
+    <label asp-for="Code">Mã mẫu</label><textarea asp-for="Code" class="form-control mono" rows="4"></textarea>
+    <label asp-for="Exercises">Bài tập · một mục mỗi dòng</label><textarea asp-for="Exercises" class="form-control" rows="3"></textarea>
+    <label asp-for="Checklist">Checklist kiến thức · một mục mỗi dòng</label><textarea asp-for="Checklist" class="form-control" rows="3"></textarea>
+    <div><button class="btn btn-primary">Lưu chủ đề</button></div>
+</form>

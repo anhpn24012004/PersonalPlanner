@@ -1,0 +1,23 @@
+@model IReadOnlyList<Goal>
+@{ ViewData["Title"] = "Mục tiêu"; }
+<div class="page-heading"><div><h1>Mục tiêu cá nhân</h1><p>Theo dõi cột mốc và thời lượng từ công việc đã liên kết.</p></div><a class="btn btn-primary" asp-action="Edit"><i class="bi bi-plus-lg"></i> Tạo mục tiêu</a></div>
+@if (Model.Count == 0) { <section class="card panel empty-state"><span class="mini-icon"><i class="bi bi-bullseye"></i></span><strong>Chưa có mục tiêu</strong><p>Tạo mục tiêu để bắt đầu theo dõi tiến độ.</p></section> }
+<div class="dashboard-grid">
+    @foreach (var goal in Model)
+    {
+        <article class="card panel">
+            <div class="panel-head"><div><h2>@goal.Title</h2><p>@goal.StartsOn.ToString("dd/MM/yyyy") – @goal.DueOn.ToString("dd/MM/yyyy")</p></div>
+                <span class="tag">@(goal.Progress >= 100 ? "Hoàn thành" : goal.DueOn.Date < DateTime.UtcNow.Date ? "Quá hạn" : "Đang theo dõi")</span></div>
+            <p>@goal.Description</p><div class="goal-line"><span>@goal.Actual/@goal.Target @(goal.Metric switch { GoalMetric.Minutes => "phút", GoalMetric.CompletedTasks => "công việc", _ => "cột mốc" })</span><strong>@goal.Progress%</strong></div>
+            <progress max="100" value="@goal.Progress" class="planner-progress"></progress>
+            @foreach (var m in goal.Milestones)
+            {
+                <form method="post" asp-action="Milestone" asp-route-id="@m.Id" class="list-line">
+                    <button class="btn btn-sm btn-outline-secondary"><i class="bi @(m.IsDone ? "bi-check-circle-fill" : "bi-circle")"></i> @m.Title</button>
+                </form>
+            }
+            <div class="toolbar"><a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@goal.Id">Chỉnh sửa</a>
+                <form method="post" asp-action="Delete" asp-route-id="@goal.Id" data-confirm="Xóa mục tiêu này?"><button class="btn btn-outline-danger">Xóa</button></form></div>
+        </article>
+    }
+</div>
