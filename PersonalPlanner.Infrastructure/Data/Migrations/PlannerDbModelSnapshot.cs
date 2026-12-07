@@ -776,6 +776,39 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                     b.ToTable("LearningResources");
                 });
 
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.PlanningConversation", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("AnswersJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CurrentStep")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid?>("DraftId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("GenerationStartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("PlanningConversations");
+                });
+
             modelBuilder.Entity("PersonalPlanner.Domain.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1322,6 +1355,15 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                     b.HasOne("PersonalPlanner.Domain.Entities.ScheduleItem", null)
                         .WithMany("Resources")
                         .HasForeignKey("ScheduleItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.PlanningConversation", b =>
+                {
+                    b.HasOne("PersonalPlanner.Infrastructure.Identity.PlannerUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

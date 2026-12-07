@@ -22,6 +22,7 @@ public sealed class PlannerDb(DbContextOptions<PlannerDb> options) : IdentityDbC
     public DbSet<DailyReview> DailyReviews => Set<DailyReview>();
     public DbSet<SubjectReview> SubjectReviews => Set<SubjectReview>();
     public DbSet<AiDraft> AiDrafts => Set<AiDraft>();
+    public DbSet<PlanningConversation> PlanningConversations => Set<PlanningConversation>();
     public DbSet<AiHistory> AiHistory => Set<AiHistory>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<SystemOptions> SystemOptions => Set<SystemOptions>();
@@ -32,6 +33,12 @@ public sealed class PlannerDb(DbContextOptions<PlannerDb> options) : IdentityDbC
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.Entity<PlanningConversation>(b =>
+        {
+            b.HasKey(x => x.UserId);
+            b.Property(x => x.CurrentStep).HasMaxLength(32);
+            b.HasOne<PlannerUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
         model.Entity<PlannerUser>(b =>
         {
             b.Property(x => x.FullName).HasMaxLength(120);

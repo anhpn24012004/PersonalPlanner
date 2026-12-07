@@ -844,3 +844,35 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207024505_PlanningAssistant'
+)
+BEGIN
+    CREATE TABLE [PlanningConversations] (
+        [UserId] nvarchar(450) NOT NULL,
+        [Status] int NOT NULL,
+        [CurrentStep] nvarchar(32) NULL,
+        [AnswersJson] nvarchar(max) NOT NULL,
+        [Revision] int NOT NULL,
+        [DraftId] uniqueidentifier NULL,
+        [GenerationStartedAt] datetime2 NULL,
+        [UpdatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_PlanningConversations] PRIMARY KEY ([UserId]),
+        CONSTRAINT [FK_PlanningConversations_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207024505_PlanningAssistant'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207024505_PlanningAssistant', N'10.0.14');
+END;
+
+COMMIT;
+GO
+

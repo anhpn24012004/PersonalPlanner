@@ -3,13 +3,16 @@
 const Planner = {
     token: document.querySelector('meta[name="csrf-token"]')?.content,
     zone: document.body.dataset.zone || "Asia/Ho_Chi_Minh",
-    async fetch(url, { method = "GET", body, multipart = false } = {}) {
+    async fetch(url, { method = "GET", body, multipart = false, jsonBody = false } = {}) {
         const headers = { Accept: "application/json" };
         if (method !== "GET") headers["X-CSRF-TOKEN"] = this.token;
         const options = { method, credentials: "same-origin", headers, redirect: "error" };
         if (body) {
             if (multipart) options.body = body;
-            else {
+            else if (jsonBody) {
+                headers["Content-Type"] = "application/json";
+                options.body = JSON.stringify(body);
+            } else {
                 headers["Content-Type"] = "application/x-www-form-urlencoded;charset=UTF-8";
                 options.body = new URLSearchParams(Object.entries(body));
             }

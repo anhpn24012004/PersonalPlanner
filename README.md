@@ -24,6 +24,8 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=.\SQLEXPRE
 
 ## AI, quản trị và email
 
+Mục **AI tạo lịch** mở trợ lý hội thoại. Chọn ngày và hoạt động, rồi xem tổng hợp để tạo bản nháp. Câu trả lời đã gửi được lưu theo tài khoản. Bạn có thể dùng lại kế hoạch ngày trước, áp dụng gợi ý học tập, chỉnh bản nháp trên timeline và xác nhận để lưu vào lịch. **Chế độ nâng cao** mở trình nhập prompt, lịch sử và các bản nháp. **Nhập JSON** vẫn có lối vào riêng.
+
 - **AI mô phỏng** là cấu hình mặc định. Trang AI hiển thị rõ chế độ và dùng lịch mẫu. Chức năng nhập JSON hoạt động độc lập với nhà cung cấp.
 - **Gemini** dùng Gemini Developer API để trả lịch theo JSON Schema của ứng dụng. Trong Visual Studio, nhấp chuột phải vào `PersonalPlanner.Web`, chọn **Manage User Secrets**, rồi thêm mục `Ai` bên dưới vào JSON hiện có. Tạo key trong [Google AI Studio](https://aistudio.google.com/apikey).
 - **OpenAI** dùng Responses API với Structured Outputs. Cấu hình `Ai:Provider=OpenAI`, `Ai:Model` và `Ai:ApiKey` qua User Secrets. Chọn model trong tài khoản của bạn có hỗ trợ Structured Outputs. Tùy chọn gửi lịch đã có chỉ chuyển các khoảng giờ bận khi được bật. Prompt được giữ 90 ngày mặc định và có thể xóa khỏi lịch sử.
@@ -40,7 +42,7 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=.\SQLEXPRE
 }
 ```
 
-Giữ mục `Mail` và các mục đã có trong User Secrets. Sau khi lưu, khởi động lại web và vào **AI tạo lịch → Tạo bản nháp**. Yêu cầu tạo lịch của tài khoản sẽ được gửi đến Gemini khi cấu hình này được chọn. [Tài liệu model](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite)
+Giữ mục `Mail` và các mục đã có trong User Secrets. Sau khi lưu, khởi động lại web rồi mở **AI tạo lịch**. Trợ lý sẽ gọi Gemini khi bạn chọn **Tạo lịch trình** trên màn hình tổng hợp. Tùy chọn dùng gợi ý cá nhân và giữ các khung giờ bận quyết định có gửi thêm ngữ cảnh đó khi tạo lịch hay không. [Tài liệu model](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite)
 
 Các lệnh dưới đây là ví dụ cấu hình **OpenAI** và signing key JWT cục bộ.
 

@@ -72,6 +72,27 @@ public sealed class ScheduleAndAiTests
     }
 
     [Fact]
+    public void Provider_resources_can_be_filtered_without_relaxing_import_or_schedule_validation()
+    {
+        var doc = SampleSchedule.Build(SampleSchedule.Day, PlannerTime.DefaultZone);
+        const string validLink = "https://example.com/lesson";
+        doc.ScheduleItems[0] = doc.ScheduleItems[0] with
+        {
+            Resources = ["Đọc sách", validLink, "[Tài liệu](https://example.com)", "javascript:alert(1)", ""]
+        };
+        var json = JsonSerializer.Serialize(doc, AiDocuments.Json);
+        var generated = AiDocuments.ParseGenerated(json);
+        Assert.Equal(doc.ScheduleItems.Length, generated.ScheduleItems.Length);
+        Assert.Equal(validLink, Assert.Single(generated.ScheduleItems[0].Resources));
+        Assert.Contains(generated.Warnings, warning => warning.Contains("HTTP(S)"));
+        Assert.Throws<PlannerException>(() => AiDocuments.Parse(json));
+        AiDocuments.Validate(generated);
+
+        doc.ScheduleItems[0] = doc.ScheduleItems[0] with { DurationMinutes = 0 };
+        Assert.Throws<PlannerException>(() => AiDocuments.ParseGenerated(JsonSerializer.Serialize(doc, AiDocuments.Json)));
+    }
+
+    [Fact]
     public async Task OpenAi_without_credentials_returns_unavailable_before_http()
     {
         var provider = new OpenAiProvider(new Factory(_ => throw new InvalidOperationException()), Options.Create(new AiOptions()));

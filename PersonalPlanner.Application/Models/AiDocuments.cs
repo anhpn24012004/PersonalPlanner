@@ -51,6 +51,8 @@ public static partial class AiDocuments
         Không xếp chồng các công việc. Chia ca học thành chủ đề, bài tập và checklist. Tuân theo tổng phút
         yêu cầu, giờ ăn, nghỉ và ngủ nếu khả thi. Báo cảnh báo khi các ràng buộc xung đột.
         Dùng các loại Study, Work, Rest, Sleep, Personal và ưu tiên Low, Medium, High, Urgent.
+        Trường resources chỉ chứa URL tuyệt đối bắt đầu bằng https:// hoặc http://, mỗi URL là một chuỗi riêng.
+        Dùng resources: [] nếu chưa có URL chính xác. Đưa tên hoặc gợi ý tài liệu vào notes.
         Không bịa URL, không chạy lệnh và không đưa HTML vào dữ liệu. Dùng ISO 8601 kèm UTC offset.
         Với một ca qua nửa đêm, ngày bắt đầu vẫn là ngày kế hoạch và ngày kết thúc là ngày liền sau.
         Chỉ xuất một đối tượng JSON đúng schema.
@@ -58,13 +60,39 @@ public static partial class AiDocuments
 
     public static AiDocument Parse(string json)
     {
-        if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxBytes)
-            throw new PlannerException("JSON vượt quá 250 KB.");
-        AiDocument doc;
-        try { doc = JsonSerializer.Deserialize<AiDocument>(json, Json) ?? throw new JsonException(); }
-        catch (JsonException e) { throw new PlannerException($"JSON sai cấu trúc tại {e.Path ?? "$"}."); }
+        var doc = Deserialize(json);
         Validate(doc);
         return doc;
+    }
+
+    public static AiDocument ParseGenerated(string json)
+    {
+        var doc = Deserialize(json);
+        var removed = false;
+        if (doc.ScheduleItems is { Length: > 0 and <= 100 } items)
+        {
+            for (var i = 0; i < items.Length; i++)
+            {
+                if (items[i] is not { Resources: { } resources } item) continue;
+                var links = resources.Where(link => link is { Length: <= 2048 } && IsWebUrl(link)
+                    && !DangerousHtml().IsMatch(link)).ToArray();
+                if (links.Length == resources.Length) continue;
+                items[i] = item with { Resources = links };
+                removed = true;
+            }
+        }
+
+        Validate(doc);
+        return removed ? doc with { Warnings = doc.Warnings
+            .Prepend("Đã bỏ qua tài liệu do AI đề xuất có liên kết HTTP(S) không hợp lệ.").Distinct().Take(30).ToArray() } : doc;
+    }
+
+    private static AiDocument Deserialize(string json)
+    {
+        if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxBytes)
+            throw new PlannerException("JSON vượt quá 250 KB.");
+        try { return JsonSerializer.Deserialize<AiDocument>(json, Json) ?? throw new JsonException(); }
+        catch (JsonException e) { throw new PlannerException($"JSON sai cấu trúc tại {e.Path ?? "$"}."); }
     }
 
     public static void Validate(AiDocument doc)

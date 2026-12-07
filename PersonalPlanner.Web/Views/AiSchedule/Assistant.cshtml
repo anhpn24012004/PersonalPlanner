@@ -1,0 +1,59 @@
+@using PersonalPlanner.Application.Services
+@{ ViewData["Title"] = "Trợ lý lập kế hoạch"; }
+
+<div class="page-heading">
+    <div>
+        <h1>Trợ lý lập kế hoạch</h1>
+        <p>Trả lời vài câu hỏi để tạo lịch theo mục tiêu và thời gian của bạn.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary" asp-action="Advanced"><i class="bi bi-sliders"></i> Chế độ nâng cao</a>
+        <a class="btn btn-outline-secondary" asp-action="Import"><i class="bi bi-braces"></i> Nhập JSON</a>
+    </div>
+</div>
+
+@if (ViewBag.IsMock == true)
+{
+    <div class="callout warning"><i class="bi bi-info-circle"></i> <strong>Chế độ mô phỏng.</strong> Bản nháp sẽ dùng lịch mẫu.</div>
+}
+
+<div id="planning-assistant" class="planning-shell" data-state-url="@Url.Action("State", "Planning")"
+     data-change-url="@Url.Action("Change", "Planning")" data-generate-url="@Url.Action("Generate", "Planning")"
+     data-draft-root="@Url.Action("Index", "AiSchedule")" data-schedule-url="@Url.Action("Index", "Schedule")"
+     data-preferred-date="@ViewBag.PreferredDate" data-max-rows="@PlanningQuestions.MaxRows">
+    <section class="card planning-main" aria-label="Hội thoại lập kế hoạch">
+        <div class="planning-top">
+            <div class="planning-progress-heading">
+                <span data-plan-stage>Đang tải phiên</span>
+                <small data-plan-counter></small>
+            </div>
+            <progress class="planner-progress" data-plan-progress aria-label="Tiến độ lập kế hoạch"></progress>
+        </div>
+        <div class="planning-content">
+            <div class="planning-turn">
+                <span class="planning-avatar" aria-hidden="true"><i class="bi bi-stars"></i></span>
+                <div class="planning-bubble">
+                    <h2 tabindex="-1" data-plan-title>Đang mở trợ lý…</h2>
+                    <p data-plan-hint hidden></p>
+                </div>
+            </div>
+            <div class="callout danger" data-plan-error role="alert" hidden></div>
+            <div data-plan-body></div>
+            <div class="planning-actions" data-plan-actions></div>
+            <div class="planning-status" data-plan-busy role="status" hidden>
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                <span data-plan-busy-label>Đang tải phiên…</span>
+            </div>
+        </div>
+    </section>
+    <aside class="planning-aside" data-plan-aside aria-label="Thông tin phiên">
+        <section class="card panel">
+            <h2>Phiên lập lịch</h2>
+            <p class="text-muted mb-0">Câu trả lời được lưu sau mỗi bước. Bạn có thể đóng trang và tiếp tục sau.</p>
+        </section>
+    </aside>
+</div>
+
+@section Scripts {
+    <script src="~/js/planning-assistant.js" asp-append-version="true" defer></script>
+}

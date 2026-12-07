@@ -11,10 +11,10 @@ using PersonalPlanner.Web.ViewModels;
 
 namespace PersonalPlanner.Web.Controllers;
 
-[Authorize]
+[Authorize, Route("dashboard")]
 public sealed class DashboardController(CurrentUser me, PlannerSchedules schedules, Productivity productivity) : Controller
 {
-    [HttpGet]
+    [HttpGet("")]
     public async Task<IActionResult> Index(DateOnly? date, CancellationToken ct)
     {
         var zone = await me.ZoneAsync();

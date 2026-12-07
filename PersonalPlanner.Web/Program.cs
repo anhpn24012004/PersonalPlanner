@@ -133,6 +133,9 @@ services.AddRateLimiter(options =>
         ctx.User.FindFirstValue("sub") ?? ctx.User.FindFirstValue(ClaimTypes.NameIdentifier)
             ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy("planning", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
 });
 services.AddOptions<AiOptions>().BindConfiguration("Ai").Validate(x => x.Provider is "Mock" or "OpenAI" or "Gemini"
     && x.TimeoutSeconds is >= 5 and <= 180 && x.MaxOutputTokens is >= 500 and <= 25000
@@ -162,6 +165,8 @@ services.AddScoped<IAiProvider>(sp => sp.GetRequiredService<IOptions<AiOptions>>
     _ => sp.GetRequiredService<MockAiProvider>()
 });
 services.AddScoped<AiSchedules>();
+services.AddScoped<PlanningAssistant>();
+services.AddScoped<PlanningContext>();
 services.AddScoped<PlannerSchedules>();
 services.AddScoped<Accounts>();
 services.AddScoped<JwtSessions>();
@@ -217,7 +222,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
 app.MapControllerRoute("areas", "{area:exists}/{controller=Overview}/{action=Index}/{id?}");
-app.MapControllerRoute("default", "{controller=Dashboard}/{action=Index}/{id?}");
+app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
 if (env.IsDevelopment() || config.GetValue<bool>("Database:EnableApiDocs"))
 {
     app.MapOpenApi();

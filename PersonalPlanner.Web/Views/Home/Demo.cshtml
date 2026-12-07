@@ -1,0 +1,53 @@
+@using System.Globalization
+@model HomeDemoPage
+@{
+    Layout = "_HomeLayout";
+    ViewData["Title"] = "Lịch minh họa";
+    var filters = new (string? Group, string Label)[] { (null, "Tất cả"), ("hoc-tap", "Học tập"), ("sinh-hoat", "Sinh hoạt và nghỉ ngơi") };
+}
+<div class="home-container home-detail">
+    <div class="home-detail-heading">
+        <h1>Lịch minh họa</h1>
+        <p>Xem một ngày học IELTS, SQL, .NET và OOP. Mở từng ca để xem chủ đề và thời lượng dự kiến.</p>
+    </div>
+    <nav class="home-filters" aria-label="Lọc lịch minh họa">
+        @foreach (var filter in filters)
+        {
+            var selected = filter.Group == Model.Group;
+            <a class="btn @(selected ? "btn-primary" : "btn-outline-secondary")" asp-action="Demo" asp-route-nhom="@filter.Group"
+               aria-current="@(selected ? "page" : null)">@filter.Label</a>
+        }
+    </nav>
+    <ol class="home-demo-list" aria-label="Các hoạt động trong ngày">
+        @foreach (var item in Model.Items)
+        {
+            var start = AiDocuments.ReadTime(item.StartAt);
+            var end = AiDocuments.ReadTime(item.EndAt);
+            var nextDay = end.Date > start.Date;
+            <li class="home-demo-item @(item.Type == "Study" ? "home-slot-study" : "home-slot-break")">
+                <div class="home-demo-time">
+                    <time datetime="@item.StartAt">@start.ToString("HH:mm", CultureInfo.InvariantCulture)</time>
+                    <span aria-hidden="true">–</span>
+                    <time datetime="@item.EndAt">@end.ToString("HH:mm", CultureInfo.InvariantCulture)</time>
+                    @if (nextDay) { <small>hôm sau</small> }
+                </div>
+                @if (item.Topics.Length > 0)
+                {
+                    <details>
+                        <summary><strong>@item.Title</strong><small>@item.Category · @item.DurationMinutes phút</small></summary>
+                        <ul>
+                            @foreach (var topic in item.Topics)
+                            {
+                                <li>@topic.Title <small>· @topic.DurationMinutes phút</small></li>
+                            }
+                        </ul>
+                    </details>
+                }
+                else
+                {
+                    <div class="home-demo-activity"><strong>@item.Title</strong><small>@item.Category · @item.DurationMinutes phút</small></div>
+                }
+            </li>
+        }
+    </ol>
+</div>

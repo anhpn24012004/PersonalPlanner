@@ -16,3 +16,4 @@ public record AiPage(GenerateInput Input, IReadOnlyList<AiHistory> History, stri
 public record ProfilePage(ProfileInput Input, string Email, bool Verified, bool Avatar, IReadOnlyList<AuditEvent> History);
 public record CalendarPage(DateOnly Day, string Zone, string Mode);
 public record CodeBlockModel(string Language, string Code);
+public sealed record HomeDemoPage(IReadOnlyList<AiItem> Items, string? Group);

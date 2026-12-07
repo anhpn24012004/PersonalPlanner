@@ -123,17 +123,25 @@ public sealed class WebFlows(PlannerFactory factory) : IClassFixture<PlannerFact
 
         using var mvc = factory.Client(true);
         await CookieLogin(mvc, user.Username, user.Password);
-        Assert.Equal(HttpStatusCode.OK, (await mvc.GetAsync("/")).StatusCode);
+        using var dashboardRedirect = await mvc.GetAsync("/?date=2026-12-07");
+        Assert.Equal(HttpStatusCode.Redirect, dashboardRedirect.StatusCode);
+        Assert.Equal("/dashboard?date=2026-12-07", dashboardRedirect.Headers.Location!.OriginalString);
+        Assert.Contains("data-dashboard", await mvc.GetStringAsync(dashboardRedirect.Headers.Location));
         Assert.Equal(HttpStatusCode.Unauthorized, (await mvc.GetAsync("/api/auth/me")).StatusCode);
         var forbidden = await mvc.GetAsync("/admin");
         Assert.Equal(HttpStatusCode.Redirect, forbidden.StatusCode);
         Assert.Contains("/account/denied", forbidden.Headers.Location!.ToString());
         Assert.Equal(HttpStatusCode.BadRequest, (await mvc.PostAsync("/account/logout", null)).StatusCode);
-        var token = await Csrf(mvc, "/");
+        var token = await Csrf(mvc, "/dashboard");
         using var end = new HttpRequestMessage(HttpMethod.Post, "/account/logout");
         end.Headers.Add("X-CSRF-TOKEN", token);
         Assert.Equal(HttpStatusCode.Redirect, (await mvc.SendAsync(end)).StatusCode);
-        Assert.Equal(HttpStatusCode.Redirect, (await mvc.GetAsync("/")).StatusCode);
+        var home = await mvc.GetStringAsync("/");
+        Assert.Contains("Lên lịch cho", WebUtility.HtmlDecode(home));
+        Assert.Contains("href=\"/account/register\"", home);
+        Assert.Contains("href=\"/account/login\"", home);
+        Assert.DoesNotContain("data-dashboard", home);
+        Assert.Equal(HttpStatusCode.Redirect, (await mvc.GetAsync("/dashboard")).StatusCode);
 
         using var admin = factory.Client(true);
         await CookieLogin(admin, "testadmin", factory.AdminPassword);
@@ -141,7 +149,7 @@ public sealed class WebFlows(PlannerFactory factory) : IClassFixture<PlannerFact
         Assert.Equal(HttpStatusCode.OK, adminPage.StatusCode);
     }
 
-    private async Task CookieLogin(HttpClient client, string identifier, string password)
+    internal static async Task CookieLogin(HttpClient client, string identifier, string password)
     {
         var token = await Csrf(client, "/account/login");
         var data = new FormUrlEncodedContent(new Dictionary<string, string>
@@ -154,7 +162,7 @@ public sealed class WebFlows(PlannerFactory factory) : IClassFixture<PlannerFact
             x.Contains("secure", StringComparison.OrdinalIgnoreCase) && x.Contains("httponly", StringComparison.OrdinalIgnoreCase));
     }
 
-    private static async Task<string> Csrf(HttpClient client, string path)
+    internal static async Task<string> Csrf(HttpClient client, string path)
     {
         var html = await client.GetStringAsync(path);
         var match = Regex.Match(html, "name=\"(?:__RequestVerificationToken|csrf-token)\"[^>]*(?:value|content)=\"([^\"]+)\"");
@@ -170,7 +178,7 @@ public sealed class WebFlows(PlannerFactory factory) : IClassFixture<PlannerFact
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    private static async Task RegisterAndAuth(HttpClient client, RegisterInput user)
+    internal static async Task RegisterAndAuth(HttpClient client, RegisterInput user)
     {
         Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/auth/register", user)).StatusCode);
         var pair = await Login(client, user.Username, user.Password);
@@ -184,7 +192,7 @@ public sealed class WebFlows(PlannerFactory factory) : IClassFixture<PlannerFact
         return (await response.Content.ReadFromJsonAsync<TokenPair>())!;
     }
 
-    private static RegisterInput User(string? password = null)
+    internal static RegisterInput User(string? password = null)
     {
         var suffix = Guid.NewGuid().ToString("N")[..10];
         password ??= "TestPass123";

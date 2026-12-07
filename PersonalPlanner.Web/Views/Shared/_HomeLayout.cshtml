@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Lập lịch cá nhân, chia ca học với trợ lý AI và theo dõi tiến độ trong Personal Planner." />
+    <title>@ViewData["Title"] · Personal Planner</title>
+    <link rel="icon" type="image/png" href="~/favicon.png" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/vendor/icons.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
+</head>
+<body class="home-page">
+    <a class="skip-link" href="#main-content">Chuyển đến nội dung</a>
+    <header class="home-header">
+        <div class="home-container home-header-inner">
+            <a class="home-brand" asp-controller="Home" asp-action="Index">
+                <span class="brand-icon"><i class="bi bi-calendar2-check" aria-hidden="true"></i></span>
+                <strong>Personal Planner</strong>
+            </a>
+            <nav class="home-nav" aria-label="Điều hướng trang chủ">
+                <a class="home-feature-link" asp-controller="Home" asp-action="Features"
+                   aria-current="@(ViewContext.RouteData.Values["action"] as string == "Features" ? "page" : null)">Tính năng</a>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a class="btn btn-outline-secondary" asp-controller="Dashboard" asp-action="Index">Tổng quan</a>
+                }
+                else
+                {
+                    <a class="btn btn-outline-secondary" asp-controller="Account" asp-action="Login">Đăng nhập</a>
+                }
+            </nav>
+        </div>
+    </header>
+    <main id="main-content">@RenderBody()</main>
+    <footer class="home-footer">
+        <div class="home-container">
+            <a asp-controller="Home" asp-action="Index">Personal Planner</a>
+            <a href="#main-content">Về đầu trang <i class="bi bi-arrow-up" aria-hidden="true"></i></a>
+        </div>
+    </footer>
+</body>
+</html>

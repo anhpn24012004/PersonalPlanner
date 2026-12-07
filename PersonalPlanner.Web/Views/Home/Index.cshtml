@@ -1,0 +1,73 @@
+@{
+    Layout = "_HomeLayout";
+    ViewData["Title"] = "Lên lịch và theo dõi việc học";
+}
+
+        <section class="home-hero" aria-labelledby="home-title">
+            <div class="home-container home-hero-inner">
+                <div class="home-intro">
+                    <h1 id="home-title">Lên lịch cho<br class="home-title-break" /> <span>ngày của bạn.</span></h1>
+                    <p>Sắp xếp việc học và công việc trong cùng một lịch. Trả lời vài câu hỏi để AI đề xuất kế hoạch, rồi tự chỉnh trước khi lưu.</p>
+                    <div class="home-actions">
+                        <a class="btn btn-primary" asp-controller="Account" asp-action="Register">
+                            Tạo tài khoản <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                        </a>
+                        <a class="btn btn-outline-secondary" asp-action="Demo">Xem lịch minh họa</a>
+                    </div>
+                </div>
+
+                <div class="home-showcase">
+                    <figure class="home-preview" aria-labelledby="home-preview-caption">
+                        <figcaption class="home-preview-head" id="home-preview-caption">
+                            <span class="home-preview-icon"><i class="bi bi-calendar3" aria-hidden="true"></i></span>
+                            <div><strong>Lịch trong ngày</strong><small>Lịch minh họa</small></div>
+                        </figcaption>
+                        <ol class="home-preview-list">
+                            <li class="home-slot home-slot-study">
+                                <span class="home-slot-time"><time datetime="08:00">08:00</time><time datetime="09:30">09:30</time></span>
+                                <span class="home-slot-info"><strong>Ôn từ vựng IELTS</strong><small>Học tập · 90 phút</small></span>
+                                <i class="bi bi-book" aria-hidden="true"></i>
+                            </li>
+                            <li class="home-slot home-slot-break">
+                                <span class="home-slot-time"><time datetime="09:30">09:30</time><time datetime="09:45">09:45</time></span>
+                                <span class="home-slot-info"><strong>Nghỉ giữa ca</strong><small>Nghỉ ngơi · 15 phút</small></span>
+                                <i class="bi bi-cup-hot" aria-hidden="true"></i>
+                            </li>
+                            <li class="home-slot home-slot-work">
+                                <span class="home-slot-time"><time datetime="09:45">09:45</time><time datetime="10:45">10:45</time></span>
+                                <span class="home-slot-info"><strong>Hoàn thành báo cáo</strong><small>Làm việc · 60 phút</small></span>
+                                <i class="bi bi-check2-square" aria-hidden="true"></i>
+                            </li>
+                        </ol>
+                        <div class="home-preview-progress">
+                            <span><label for="home-study-progress">Học thực tế</label><small>45 / 90 phút</small></span>
+                            <progress id="home-study-progress" class="planner-progress" value="45" max="90">45 / 90 phút</progress>
+                        </div>
+                    </figure>
+                </div>
+            </div>
+        </section>
+
+        <section class="home-container home-features" id="tinh-nang" aria-labelledby="home-features-title">
+            <h2 id="home-features-title">Từ lên kế hoạch đến theo dõi tiến độ</h2>
+            <div class="home-feature-grid">
+                <article>
+                    <span class="home-feature-icon"><i class="bi bi-stars" aria-hidden="true"></i></span>
+                    <h3>Trợ lý lập kế hoạch</h3>
+                    <p>Tạo bản nháp theo mục tiêu, thời gian rảnh và các lịch hẹn cố định của bạn.</p>
+                    <a asp-action="Features" asp-fragment="tro-ly">Xem trợ lý lập kế hoạch <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                </article>
+                <article>
+                    <span class="home-feature-icon home-feature-blue"><i class="bi bi-calendar-week" aria-hidden="true"></i></span>
+                    <h3>Lịch và công việc</h3>
+                    <p>Xem lịch theo ngày, tuần hoặc tháng. Sắp xếp công việc bằng danh mục riêng.</p>
+                    <a asp-action="Features" asp-fragment="lich-va-cong-viec">Xem lịch và công việc <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                </article>
+                <article>
+                    <span class="home-feature-icon home-feature-green"><i class="bi bi-stopwatch" aria-hidden="true"></i></span>
+                    <h3>Tập trung và mục tiêu</h3>
+                    <p>Dùng đồng hồ tập trung để ghi thời gian thực tế, rồi xem tiến độ theo mục tiêu.</p>
+                    <a asp-action="Features" asp-fragment="tap-trung">Xem cách theo dõi tiến độ <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                </article>
+            </div>
+        </section>

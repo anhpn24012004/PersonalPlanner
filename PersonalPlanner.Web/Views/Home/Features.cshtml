@@ -1,0 +1,48 @@
+@{
+    Layout = "_HomeLayout";
+    ViewData["Title"] = "Tính năng";
+}
+<div class="home-container home-detail">
+    <div class="home-detail-heading">
+        <h1>Tính năng</h1>
+        <p>Lập kế hoạch, quản lý công việc và ghi lại thời gian thực tế trong cùng một ứng dụng.</p>
+    </div>
+    <div class="home-feature-details">
+        <section id="tro-ly" aria-labelledby="tro-ly-title">
+            <span class="home-feature-icon"><i class="bi bi-stars" aria-hidden="true"></i></span>
+            <div>
+                <h2 id="tro-ly-title">Trợ lý lập kế hoạch</h2>
+                <p>Chọn ngày, mục tiêu và các hoạt động cần làm. Trợ lý hỏi thêm theo lựa chọn của bạn và lưu câu trả lời để tiếp tục sau.</p>
+                <ul>
+                    <li>Dùng lại kế hoạch ngày trước hoặc chọn môn học từ gợi ý ôn tập.</li>
+                    <li>Xem tổng hợp, tạo bản nháp rồi chỉnh các ca trên lịch trước khi lưu.</li>
+                </ul>
+                <a class="btn btn-outline-secondary" asp-controller="AiSchedule" asp-action="Index">Mở trợ lý lập kế hoạch</a>
+            </div>
+        </section>
+        <section id="lich-va-cong-viec" aria-labelledby="lich-title">
+            <span class="home-feature-icon home-feature-blue"><i class="bi bi-calendar-week" aria-hidden="true"></i></span>
+            <div>
+                <h2 id="lich-title">Lịch và công việc</h2>
+                <p>Xem việc cần làm theo ngày, tuần hoặc tháng. Mỗi tài khoản có danh mục riêng để sắp xếp công việc theo cách của mình.</p>
+                <ul>
+                    <li>Thêm khung giờ, mức ưu tiên và checklist cho từng việc.</li>
+                    <li>Mở lịch minh họa để xem cách chia ca học, nghỉ và sinh hoạt.</li>
+                </ul>
+                <a class="btn btn-outline-secondary" asp-action="Demo">Xem lịch minh họa</a>
+            </div>
+        </section>
+        <section id="tap-trung" aria-labelledby="tap-trung-title">
+            <span class="home-feature-icon home-feature-green"><i class="bi bi-stopwatch" aria-hidden="true"></i></span>
+            <div>
+                <h2 id="tap-trung-title">Tập trung và mục tiêu</h2>
+                <p>Gắn phiên tập trung với một ca học hoặc công việc để lưu số phút thực tế sau khi hoàn thành.</p>
+                <ul>
+                    <li>Đặt mục tiêu theo thời lượng, công việc hoàn thành hoặc cột mốc.</li>
+                    <li>Ghi lại nội dung cần ôn trong nhật ký và xem tiến độ theo ngày.</li>
+                </ul>
+                <a class="btn btn-outline-secondary" asp-controller="Focus" asp-action="Index">Mở đồng hồ tập trung</a>
+            </div>
+        </section>
+    </div>
+</div>

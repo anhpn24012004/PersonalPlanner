@@ -20,7 +20,7 @@ public sealed partial class AiSchedules(PlannerDb db, PlannerSchedules schedules
     ILogger<AiSchedules> log)
 {
     public async Task<DraftPreview> GenerateAsync(string owner, string zone, GenerateInput input, CancellationToken ct,
-        AiDocument? baseline = null, int? index = null)
+        AiDocument? baseline = null, int? index = null, PlanningDraftIntent? planning = null)
     {
         var day = input.Date ?? throw new PlannerException("Chọn ngày cần lập lịch.");
         if (day.Year is < 2000 or > 2100 || string.IsNullOrWhiteSpace(input.Prompt) || input.Prompt.Trim().Length < 10)
@@ -41,6 +41,8 @@ public sealed partial class AiSchedules(PlannerDb db, PlannerSchedules schedules
             await tx.CommitAsync(ct);
         }
 
+        AiDraft? draft = null;
+        AiDocument doc;
         try
         {
             var context = "";
@@ -55,7 +57,7 @@ public sealed partial class AiSchedules(PlannerDb db, PlannerSchedules schedules
             var result = await ai.GenerateAsync(new AiProviderRequest(input, zone, context, anchor), ct);
             history.InputTokens = result.InputTokens;
             history.OutputTokens = result.OutputTokens;
-            var doc = AiDocuments.Parse(result.Json);
+            doc = AiDocuments.ParseGenerated(result.Json);
             if (doc.Date != day || doc.TimeZone != zone)
                 throw new PlannerException("AI trả về ngày hoặc múi giờ khác yêu cầu.", 422);
             if (anchor is not null)
@@ -70,7 +72,7 @@ public sealed partial class AiSchedules(PlannerDb db, PlannerSchedules schedules
                 doc = baseline with { ScheduleItems = revised, Warnings = baseline.Warnings.Concat(doc.Warnings).Distinct().Take(30).ToArray() };
             }
             var warnings = new List<string>(doc.Warnings);
-            if (warnings.Count < 30 && input.Wake is TimeOnly wake && doc.ScheduleItems.Any(x => 
+            if (warnings.Count < 30 && input.Wake is TimeOnly wake && doc.ScheduleItems.Any(x =>
                 TimeOnly.FromDateTime(PlannerTime.Local(AiDocuments.ReadTime(x.StartAt).UtcDateTime, zone)) < wake))
                 warnings.Add("Có công việc bắt đầu trước giờ thức dậy đã chọn.");
             if (warnings.Count < 30 && input.Sleep is TimeOnly sleep && doc.ScheduleItems.Any(x =>
@@ -79,15 +81,18 @@ public sealed partial class AiSchedules(PlannerDb db, PlannerSchedules schedules
             if (anchor is null)
                 warnings.AddRange(ConstraintWarnings(doc, input, zone));
             doc = doc with { Warnings = warnings.Distinct().Take(30).ToArray() };
-            var draft = CreateDraft(owner, doc, ai.Name);
+            if (planning is not null) doc = planning.Review(doc);
+            draft = CreateDraft(owner, doc, ai.Name, planning?.Id);
             history.CompletedAt = DateTime.UtcNow;
             history.Status = "Completed";
             history.DraftId = draft.Id;
-            await db.SaveChangesAsync(ct);
-            return await BuildPreviewAsync(owner, draft, doc, ct);
+            if (planning is null) await db.SaveChangesAsync(ct);
+            else await PersistPlanningDraftAsync(owner, planning.Id, ct);
         }
         catch (Exception ex)
         {
+            if (draft is not null) db.Entry(draft).State = EntityState.Detached;
+            history.DraftId = null;
             history.CompletedAt = DateTime.UtcNow;
             history.Status = ex is OperationCanceledException ? "Canceled" : "Failed";
             history.Error = ex is PlannerException pe ? pe.Status switch
@@ -98,12 +103,29 @@ public sealed partial class AiSchedules(PlannerDb db, PlannerSchedules schedules
             log.LogWarning("AI generation {HistoryId} ended with {ErrorCode}", history.Id, history.Error);
             throw;
         }
+        return await BuildPreviewAsync(owner, draft, doc, ct);
+    }
+
+    private async Task PersistPlanningDraftAsync(string owner, Guid id, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockAsync("planning:" + owner, ct);
+        var now = DateTime.UtcNow;
+        var updated = await db.PlanningConversations.Where(x => x.UserId == owner && x.DraftId == id &&
+                x.Status == PlanningStatus.Generating)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, PlanningStatus.Preview)
+                .SetProperty(x => x.GenerationStartedAt, (DateTime?)null).SetProperty(x => x.UpdatedAt, now)
+                .SetProperty(x => x.Revision, x => x.Revision + 1), ct);
+        if (updated == 0) throw new PlannerException("Phiên tạo lịch này đã hết hạn.", 409);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 
     public async Task<DraftPreview> RegenerateAsync(string owner, Guid id, int? index, CancellationToken ct)
     {
         var draft = await FindAsync(owner, id, ct);
         var current = AiDocuments.Parse(draft.Json);
+        current = ResolveCategoryTypes(current, await schedules.CategoriesAsync(owner, ct));
         var savedPrompt = await db.AiHistory.AsNoTracking().Where(x => x.UserId == owner && x.DraftId == id && !x.Hidden)
             .Select(x => x.Prompt).FirstOrDefaultAsync(ct);
         if (index.HasValue && (index.Value < 0 || index.Value >= current.ScheduleItems.Length))
@@ -189,6 +211,7 @@ public sealed partial class AiSchedules(PlannerDb db, PlannerSchedules schedules
         if (mode is not ("merge" or "skip" or "replace")) throw new PlannerException("Chế độ lưu không hợp lệ.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockAsync("planner:" + owner, ct);
+        await db.LockAsync("planning:" + owner, ct);
         var draft = await FindAsync(owner, id, ct);
         if (draft.ConfirmedAt.HasValue) return new(draft.Day, draft.SavedCount, true);
         var doc = AiDocuments.Parse(draft.Json);
@@ -205,13 +228,14 @@ public sealed partial class AiSchedules(PlannerDb db, PlannerSchedules schedules
             await db.GoalScheduleItems.Where(x => replaceIds.Contains(x.ScheduleItemId)).ExecuteDeleteAsync(ct);
         }
         var categories = await schedules.CategoriesAsync(owner, ct);
+        var resolved = ResolveCategoryTypes(doc, categories);
         var byName = categories.ToDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase);
+        var active = overlaps.Where(x => !replaceIds.Contains(x.Id) && x.State != TaskState.Skipped).ToArray();
         var newItems = new List<ScheduleItem>();
-        foreach (var item in doc.ScheduleItems)
+        foreach (var item in resolved.ScheduleItems)
         {
             var start = AiDocuments.ReadTime(item.StartAt).UtcDateTime;
             var end = AiDocuments.ReadTime(item.EndAt).UtcDateTime;
-            var active = overlaps.Where(x => !replaceIds.Contains(x.Id) && x.State != TaskState.Skipped).ToArray();
             if (active.Any(x => x.Title.Equals(item.Title.Trim(), StringComparison.OrdinalIgnoreCase) && x.StartsAt == start && x.EndsAt == end))
                 continue;
             if (active.Any(x => x.StartsAt < end && x.EndsAt > start))
@@ -227,13 +251,16 @@ public sealed partial class AiSchedules(PlannerDb db, PlannerSchedules schedules
                 db.Categories.Add(category);
                 byName.Add(name, category);
             }
-            else if (category.Kind != kind)
-                throw new PlannerException($"Loại danh mục «{name}» khác với danh mục hiện tại. Hãy chỉnh bản nháp.");
             newItems.Add(Map(owner, category, item, start, end));
         }
         db.ScheduleItems.AddRange(newItems);
+        if (!ReferenceEquals(resolved, doc)) draft.Json = JsonSerializer.Serialize(resolved, AiDocuments.Json);
         draft.ConfirmedAt = DateTime.UtcNow;
         draft.SavedCount = newItems.Count;
+        var confirmedAt = draft.ConfirmedAt.Value;
+        await db.PlanningConversations.Where(x => x.UserId == owner && x.DraftId == id && x.Status == PlanningStatus.Preview)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, PlanningStatus.Completed)
+                .SetProperty(x => x.UpdatedAt, confirmedAt).SetProperty(x => x.Revision, x => x.Revision + 1), ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new(doc.Date, newItems.Count, false);
@@ -243,10 +270,16 @@ public sealed partial class AiSchedules(PlannerDb db, PlannerSchedules schedules
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockAsync("planner:" + owner, ct);
+        await db.LockAsync("planning:" + owner, ct);
         var count = await db.AiDrafts.Where(x => x.UserId == owner && x.Id == id).ExecuteDeleteAsync(ct);
         if (count == 0) throw PlannerSchedules.Missing();
         await db.AiHistory.Where(x => x.UserId == owner && x.DraftId == id)
             .ExecuteUpdateAsync(x => x.SetProperty(y => y.DraftId, (Guid?)null), ct);
+        var now = DateTime.UtcNow;
+        await db.PlanningConversations.Where(x => x.UserId == owner && x.DraftId == id && x.Status == PlanningStatus.Preview)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, PlanningStatus.ReadyToGenerate)
+                .SetProperty(x => x.DraftId, (Guid?)null).SetProperty(x => x.UpdatedAt, now)
+                .SetProperty(x => x.Revision, x => x.Revision + 1), ct);
         await tx.CommitAsync(ct);
     }
 
@@ -294,9 +327,10 @@ public sealed partial class AiSchedules(PlannerDb db, PlannerSchedules schedules
                 x.Resources.Where(r => !r.IsFile).Select(r => r.Location).ToArray(), x.Notes)).ToArray());
     }
 
-    private AiDraft CreateDraft(string owner, AiDocument doc, string source)
+    private AiDraft CreateDraft(string owner, AiDocument doc, string source, Guid? id = null)
     {
-        var row = new AiDraft { UserId = owner, Day = doc.Date, Source = source, Json = JsonSerializer.Serialize(doc, AiDocuments.Json) };
+        var row = new AiDraft { Id = id ?? Guid.NewGuid(), UserId = owner, Day = doc.Date, Source = source,
+            Json = JsonSerializer.Serialize(doc, AiDocuments.Json) };
         db.AiDrafts.Add(row);
         return row;
     }
@@ -306,12 +340,32 @@ public sealed partial class AiSchedules(PlannerDb db, PlannerSchedules schedules
 
     private async Task<DraftPreview> BuildPreviewAsync(string owner, AiDraft row, AiDocument doc, CancellationToken ct)
     {
+        if (!row.ConfirmedAt.HasValue)
+            doc = ResolveCategoryTypes(doc, await schedules.CategoriesAsync(owner, ct));
         var existing = row.ConfirmedAt.HasValue ? [] : await ExistingAsync(owner, doc, ct);
         var conflicts = AiDocuments.Overlaps(doc).Concat(doc.ScheduleItems.SelectMany(a => existing.Where(b =>
             b.State != TaskState.Skipped && b.StartsAt < AiDocuments.ReadTime(a.EndAt).UtcDateTime &&
             b.EndsAt > AiDocuments.ReadTime(a.StartAt).UtcDateTime).Select(b => $"{a.Title} ↔ {b.Title} (lịch đã có)"))).Take(60).ToArray();
         return new(row.Id, doc, row.Source, conflicts, doc.ScheduleItems.GroupBy(x => x.Type)
             .ToDictionary(x => x.Key, x => x.Sum(y => y.DurationMinutes)), row.ConfirmedAt.HasValue, row.SavedCount);
+    }
+
+    private static AiDocument ResolveCategoryTypes(AiDocument doc, IReadOnlyList<Category> categories)
+    {
+        var types = categories.ToDictionary(category => category.Name, category => category.Kind.ToString(),
+            StringComparer.OrdinalIgnoreCase);
+        var adjusted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var items = doc.ScheduleItems.Select(item =>
+        {
+            var name = item.Category.Trim();
+            if (types.TryAdd(name, item.Type) || types[name] == item.Type) return item;
+            adjusted.Add(name);
+            return item with { Type = types[name] };
+        }).ToArray();
+        if (adjusted.Count == 0) return doc;
+        var warnings = adjusted.Select(name => $"«{name}» dùng loại của danh mục cùng tên khi lưu.")
+            .Concat(doc.Warnings).Distinct().Take(30).ToArray();
+        return doc with { ScheduleItems = items, Warnings = warnings };
     }
 
     private async Task<List<ScheduleItem>> ExistingAsync(string owner, AiDocument doc, CancellationToken ct)

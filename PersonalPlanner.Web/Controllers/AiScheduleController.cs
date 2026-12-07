@@ -14,8 +14,17 @@ namespace PersonalPlanner.Web.Controllers;
 public sealed class AiScheduleController(CurrentUser me, AiSchedules ai, IAiProvider provider) : Controller
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index(int page, string? prompt, DateOnly? date, CancellationToken ct) =>
-        View(await PageAsync(new GenerateInput { Date = date ?? PlannerTime.Today(await me.ZoneAsync()), Prompt = prompt ?? "" }, page, ct));
+    public IActionResult Index(int page, string? prompt, DateOnly? date)
+    {
+        if (page > 0 || prompt is not null) return RedirectToAction(nameof(Advanced), new { page, prompt, date });
+        ViewBag.PreferredDate = date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        ViewBag.IsMock = provider.Name == "Mock";
+        return View("Assistant");
+    }
+
+    [HttpGet("advanced")]
+    public async Task<IActionResult> Advanced(int page, string? prompt, DateOnly? date, CancellationToken ct) =>
+        View("Index", await PageAsync(new GenerateInput { Date = date ?? PlannerTime.Today(await me.ZoneAsync()), Prompt = prompt ?? "" }, page, ct));
 
     [HttpPost("generate"), EnableRateLimiting("ai")]
     public async Task<IActionResult> Generate([Bind(Prefix = "Input")] GenerateInput input, CancellationToken ct)
@@ -125,7 +134,7 @@ public sealed class AiScheduleController(CurrentUser me, AiSchedules ai, IAiProv
     public async Task<IActionResult> DeleteHistory(long id, CancellationToken ct)
     {
         if (await ai.DeleteHistoryAsync(me.Id, id, ct) == 0) return NotFound();
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Advanced));
     }
 
     [HttpGet("schema")]

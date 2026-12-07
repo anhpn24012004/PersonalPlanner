@@ -12,7 +12,9 @@
 <body class="auth-body">
     <div class="auth-frame">
         <aside class="auth-pattern">
-            <div class="auth-brand"><span class="brand-icon"><i class="bi bi-calendar2-check"></i></span><strong>Personal Planner</strong></div>
+            <a class="auth-brand" asp-controller="Home" asp-action="Index" aria-label="Trang chủ Personal Planner">
+                <span class="brand-icon"><i class="bi bi-calendar2-check" aria-hidden="true"></i></span><strong>Personal Planner</strong>
+            </a>
             <div class="auth-copy"><p>AI Study Manager</p><h2>Lên lịch học.<br />Theo dõi tiến độ.</h2>
                 <p>Một nơi cho lịch cá nhân, ca học và mục tiêu của bạn.</p>
             </div>
@@ -20,7 +22,12 @@
                 <i class="bi bi-calendar-week"></i><div></div><div></div><div></div><div></div><div></div><div></div>
             </div>
         </aside>
-        <main class="auth-content">@RenderBody()</main>
+        <main class="auth-content">
+            <a class="auth-home-link" asp-controller="Home" asp-action="Index">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Về trang chủ
+            </a>
+            @RenderBody()
+        </main>
     </div>
     <partial name="_Toasts" />
     <script src="~/vendor/sweetalert2.js" defer></script>
