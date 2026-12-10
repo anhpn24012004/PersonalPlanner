@@ -36,8 +36,13 @@ public sealed class PlannerErrors : IExceptionFilter
             _ => (0, "")
         };
         if (status == 0) return;
-        context.Result = new ObjectResult(new ProblemDetails { Status = status, Detail = message, Title = "Không thể hoàn tất thao tác." })
-        { StatusCode = status };
+        var problem = context.Exception is PlannerException { Field: { Length: > 0 } field }
+            ? new ValidationProblemDetails(new Dictionary<string, string[]> { [field] = [message] })
+            : new ProblemDetails();
+        problem.Status = status;
+        problem.Detail = message;
+        problem.Title = "Không thể hoàn tất thao tác.";
+        context.Result = new ObjectResult(problem) { StatusCode = status };
         context.ExceptionHandled = true;
     }
 }

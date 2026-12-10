@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using PersonalPlanner.Application.Models;
 using PersonalPlanner.Application.Services;
 using PersonalPlanner.Domain.Entities;
+using PersonalPlanner.Infrastructure.Data;
 using PersonalPlanner.Infrastructure.Services;
 using PersonalPlanner.Web.Extensions;
 using PersonalPlanner.Web.ViewModels;
@@ -12,7 +13,8 @@ using PersonalPlanner.Web.ViewModels;
 namespace PersonalPlanner.Web.Controllers;
 
 [Authorize, Route("dashboard")]
-public sealed class DashboardController(CurrentUser me, PlannerSchedules schedules, Productivity productivity) : Controller
+public sealed class DashboardController(CurrentUser me, PlannerSchedules schedules, Productivity productivity,
+    PlannerDb db, TimeBudgets budgets, Backlog backlog, PlanningContext planning) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(DateOnly? date, CancellationToken ct)
@@ -24,6 +26,11 @@ public sealed class DashboardController(CurrentUser me, PlannerSchedules schedul
         var all = await schedules.RangeAsync(me.Id, from, today.End, ct);
         var now = DateTime.UtcNow;
         var items = all.Where(x => x.EndsAt > today.Start).ToList();
+        var itemIds = items.Select(x => x.Id).ToArray();
+        var assignments = await db.ScheduleTasks.AsNoTracking().Where(x => x.UserId == me.Id && itemIds.Contains(x.ScheduleItemId))
+            .Include(x => x.Task).ToListAsync(ct);
+        var assignedByItem = assignments.ToLookup(x => x.ScheduleItemId);
+        foreach (var item in items) item.Assignments = assignedByItem[item.Id].ToList();
         var summary = Analytics.Summarize(items, today.Start, today.End, now);
         var days = Enumerable.Range(-34, 35).Select(i =>
         {
@@ -52,6 +59,17 @@ public sealed class DashboardController(CurrentUser me, PlannerSchedules schedul
         var current = items.FirstOrDefault(x => x.IsOpen && x.StartsAt <= now && x.EndsAt > now);
         var upcoming = items.FirstOrDefault(x => x.IsOpen && x.StartsAt > now);
         var selected = day.ToDateTime(TimeOnly.MinValue);
+        var projectRows = await db.Projects.AsNoTracking().Where(x => x.UserId == me.Id && x.Status == ProjectStatus.Active)
+            .OrderBy(x => x.Due).Take(12).Select(x => new DashboardProject(x.Id, x.Name, x.Due,
+                x.Tasks.Count(t => t.Completed), x.Tasks.Count, x.Milestones.Count(m => m.Completed), x.Milestones.Count)).ToListAsync(ct);
+        var budgetRows = await budgets.WeekAsync(me.Id, day, zone, ct);
+        var pending = await backlog.ListAsync(me.Id, now, ct);
+        var suggestions = (await planning.SuggestionsAsync(me.Id, day, zone, ct)).Where(x => x.Kind != "energy").Take(4).ToArray();
+        var setup = await db.OnboardingStates.AsNoTracking().Where(x => x.UserId == me.Id)
+            .Select(x => new { x.CompletedAt, x.Deferred, x.Step }).SingleOrDefaultAsync(ct);
+        var overview = new DashboardPlanning(day, projectRows, budgetRows, pending.Take(5).ToArray(),
+            suggestions, setup?.CompletedAt == null && setup?.Deferred != true, setup?.Step > 1,
+            items.Where(x => x.CarryOverFromId != null && x.State != TaskState.Skipped).Sum(x => x.MinutesWithin(today.Start, today.End)));
         var insight = summary.Total switch
         {
             0 => "Chọn một ca học hoặc công việc cụ thể để bắt đầu lên lịch.",
@@ -61,7 +79,7 @@ public sealed class DashboardController(CurrentUser me, PlannerSchedules schedul
             _ => "Cập nhật trạng thái công việc để tổng quan phản ánh tiến độ trong ngày."
         };
         return View(new DashboardPage(day, zone, items, metrics,
-            goals.Where(x => x.StartsOn <= selected && x.DueOn >= selected).OrderBy(x => x.DueOn).Take(5).ToArray(), chart, current, upcoming, insight));
+            goals.Where(x => x.StartsOn <= selected && x.DueOn >= selected).OrderBy(x => x.DueOn).Take(5).ToArray(), chart, current, upcoming, insight, overview));
     }
 
     internal static string Format(int minutes) => minutes < 60 ? $"{minutes} phút" : $"{minutes / 60} giờ {minutes % 60:00}";

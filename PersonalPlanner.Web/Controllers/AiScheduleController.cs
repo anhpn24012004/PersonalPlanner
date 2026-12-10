@@ -26,13 +26,30 @@ public sealed class AiScheduleController(CurrentUser me, AiSchedules ai, IAiProv
     public async Task<IActionResult> Advanced(int page, string? prompt, DateOnly? date, CancellationToken ct) =>
         View("Index", await PageAsync(new GenerateInput { Date = date ?? PlannerTime.Today(await me.ZoneAsync()), Prompt = prompt ?? "" }, page, ct));
 
+    [HttpPost("project-plan")]
+    public async Task<IActionResult> ProjectPlan(DateOnly? date, int? task, bool rankWithAi, CancellationToken ct)
+    {
+        try
+        {
+            if (!ModelState.IsValid || date is null) throw new PlannerException("Chọn ngày cần lập lịch.", field: "date");
+            var draft = await ai.PlanProjectsAsync(me.Id, await me.ZoneAsync(), date.Value, ct, task: task, rankWithAi: rankWithAi);
+            return RedirectToAction(nameof(Draft), new { id = draft.Id });
+        }
+        catch (PlannerException ex)
+        {
+            ModelState.AddModelError("date", ex.Message);
+            this.KeepFormErrors("project-plan");
+            return RedirectToAction(nameof(Index), new { date });
+        }
+    }
+
     [HttpPost("generate"), EnableRateLimiting("ai")]
     public async Task<IActionResult> Generate([Bind(Prefix = "Input")] GenerateInput input, CancellationToken ct)
     {
         if (ModelState.IsValid)
         {
             try { return RedirectToAction(nameof(Draft), new { id = (await ai.GenerateAsync(me.Id, await me.ZoneAsync(), input, ct)).Id }); }
-            catch (PlannerException ex) { ModelState.AddModelError("", ex.Message); Response.StatusCode = ex.Status; }
+            catch (PlannerException ex) { ModelState.AddError(ex, "Input."); Response.StatusCode = ex.Status; }
         }
         return View("Index", await PageAsync(input, 1, ct));
     }
@@ -41,8 +58,16 @@ public sealed class AiScheduleController(CurrentUser me, AiSchedules ai, IAiProv
     public async Task<IActionResult> GenerateJson([Bind(Prefix = "Input")] GenerateInput input, CancellationToken ct)
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
-        var result = await ai.GenerateAsync(me.Id, await me.ZoneAsync(), input, ct);
-        return Ok(new { url = Url.Action(nameof(Draft), new { id = result.Id }) });
+        try
+        {
+            var result = await ai.GenerateAsync(me.Id, await me.ZoneAsync(), input, ct);
+            return Ok(new { url = Url.Action(nameof(Draft), new { id = result.Id }) });
+        }
+        catch (PlannerException ex) when (ex.Field != null)
+        {
+            ModelState.AddError(ex, "Input.");
+            return ValidationProblem(modelStateDictionary: ModelState, statusCode: ex.Status);
+        }
     }
 
     [HttpGet("import")]
@@ -64,7 +89,7 @@ public sealed class AiScheduleController(CurrentUser me, AiSchedules ai, IAiProv
             var draft = await ai.ImportAsync(me.Id, json ?? "", ct);
             return RedirectToAction(nameof(Draft), new { id = draft.Id });
         }
-        catch (PlannerException ex) { ModelState.AddModelError("", ex.Message); return View(model: json); }
+        catch (PlannerException ex) { ModelState.AddModelError(file == null ? "json" : "file", ex.Message); return View(model: json); }
     }
 
     [HttpPost("sample")]
@@ -80,7 +105,7 @@ public sealed class AiScheduleController(CurrentUser me, AiSchedules ai, IAiProv
         try { await ai.UpdateAsync(me.Id, id, json, ct); return RedirectToAction(nameof(Draft), new { id }); }
         catch (PlannerException ex) when (ex.Status != 404)
         {
-            ModelState.AddModelError("", ex.Message);
+            ModelState.AddModelError("json", ex.Message);
             ViewBag.Json = json;
             return View("Draft", await ai.PreviewAsync(me.Id, id, ct));
         }
@@ -97,7 +122,8 @@ public sealed class AiScheduleController(CurrentUser me, AiSchedules ai, IAiProv
         }
         catch (PlannerException ex) when (ex.Status != 404)
         {
-            TempData["Error"] = ex.Message;
+            ModelState.AddModelError("mode", ex.Message);
+            this.KeepFormErrors("confirm-draft");
             return RedirectToAction(nameof(Draft), new { id });
         }
     }

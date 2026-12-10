@@ -4,7 +4,7 @@
 <p class="text-muted">Nhập email đã xác thực để yêu cầu liên kết đặt lại mật khẩu.</p>
 <form asp-action="Forgot" method="post" class="form-stack">
     <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
-    <label asp-for="Email">Email</label><input asp-for="Email" class="form-control" autocomplete="email" required /><span asp-validation-for="Email"></span>
+    <label asp-for="Email">Email</label><input asp-for="Email" class="form-control" autocomplete="email" required />
     <button class="btn btn-primary">Yêu cầu liên kết</button>
 </form>
 <a class="auth-switch" asp-action="Login">Về đăng nhập</a>

@@ -9,7 +9,7 @@ using PersonalPlanner.Web.Extensions;
 namespace PersonalPlanner.Web.ApiControllers;
 
 [ApiController, Route("api/auth")]
-public sealed class AuthApiController(Accounts accounts, JwtSessions sessions, CurrentUser current) : ControllerBase
+public sealed class AuthApiController(Accounts accounts, JwtSessions sessions, CurrentUser current, LoginClient loginClient) : ControllerBase
 {
     [HttpPost("register"), EnableRateLimiting("login")]
     public async Task<IActionResult> Register(RegisterInput input, CancellationToken ct)
@@ -25,7 +25,7 @@ public sealed class AuthApiController(Accounts accounts, JwtSessions sessions, C
     {
         Response.Headers.CacheControl = "no-store";
         var user = await accounts.AuthenticateAsync(input) ?? throw JwtSessions.Denied();
-        return await sessions.IssueAsync(user, input.RememberMe, ct);
+        return await sessions.IssueAsync(user, input.RememberMe, loginClient.Describe(HttpContext), ct);
     }
 
     [HttpPost("refresh"), EnableRateLimiting("login")]

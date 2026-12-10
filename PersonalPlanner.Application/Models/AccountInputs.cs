@@ -38,5 +38,6 @@ public sealed class PasswordInput
 {
     [Required, StringLength(128), DataType(DataType.Password)] public string Current { get; set; } = "";
     [Required, StringLength(128, MinimumLength = 8), DataType(DataType.Password)] public string New { get; set; } = "";
-    [Required, Compare(nameof(New)), DataType(DataType.Password)] public string Confirm { get; set; } = "";
+    [Required, Compare(nameof(New), ErrorMessage = "Mật khẩu xác nhận chưa khớp."), DataType(DataType.Password)]
+    public string Confirm { get; set; } = "";
 }

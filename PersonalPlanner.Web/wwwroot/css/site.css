@@ -76,7 +76,7 @@ input[type=checkbox] { accent-color:var(--primary); width:1.03rem; height:1.03re
 .avatar img { width:100%; height:100%; object-fit:cover; }
 .profile-avatar { width:55px; height:55px; object-fit:cover; }
 .notification-btn { position:relative; }
-.notification-btn [data-unread] { position:absolute; top:7px; right:7px; width:7px; height:7px; border-radius:50%; background:#e45072; }
+.notification-btn [data-unread] { position:absolute; top:0; right:0; min-width:15px; padding:1px 3px; border-radius:12px; background:#ba244a; color:white; font-size:9px; line-height:13px; text-align:center; }
 .notice-pop { position:absolute; right:0; top:45px; width:min(320px,85vw); padding:14px; box-shadow:0 10px 35px #1c185326!important; }
 .notice-line { display:flex; gap:8px; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
 .page-content { width:min(100%,1600px); margin:auto; padding:28px 28px 45px; }
@@ -158,6 +158,7 @@ input[type=checkbox] { accent-color:var(--primary); width:1.03rem; height:1.03re
 .task-title { color:var(--text); min-width:0; display:grid; line-height:1.24; overflow-wrap:anywhere; font-size:.92rem; }
 .task-title small { margin-top:4px; font-size:.76rem; }
 .status-pill,.tag { padding:3px 7px; border-radius:6px; background:var(--soft); color:var(--soft-ink); font-size:.74rem; white-space:nowrap; }
+.status-pill.due { background:color-mix(in srgb,var(--warn) 14%,var(--surface)); color:var(--warn); }
 .status-pill.overdue { background:color-mix(in srgb,var(--bad) 12%,var(--surface)); color:var(--bad); }
 .status-pill.completed { background:color-mix(in srgb,var(--good) 14%,var(--surface)); color:var(--good); }
 .planner-progress { width:100%; height:9px; border:none; border-radius:8px; background:var(--soft); appearance:none; }
@@ -228,9 +229,13 @@ input[type=checkbox] { accent-color:var(--primary); width:1.03rem; height:1.03re
 .check-label input { margin-top:3px; }
 .check-scroll { max-height:250px; overflow:auto; }
 .form-stack details summary,.draft-task summary { cursor:pointer; }
+.project-section-anchor { scroll-margin-top: 96px; }
 .form-stack details .form-grid { margin:9px 0; }
 .validation-summary-valid,.field-validation-valid,.validation-summary:empty { display:none; }
 .field-validation-error,.validation-summary-errors,.validation-summary:not(:empty),.input-validation-error { color:var(--bad); }
+.field-validation-error { display:block; font-size:.85rem; line-height:1.35; margin-top:3px; }
+.field-validation-error[hidden] { display:none; }
+.form-control[aria-invalid=true],.form-select[aria-invalid=true] { border-color:var(--bad); }
 .validation-summary ul { margin:0; padding-left:20px; }
 .callout { border-radius:11px; border:1px solid var(--line); padding:12px 14px; background:var(--soft); color:var(--soft-ink); margin-bottom:15px; overflow-wrap:anywhere; }
 .callout p:last-child,.callout ul:last-child { margin:5px 0 0; }
@@ -310,7 +315,7 @@ input[type=checkbox] { accent-color:var(--primary); width:1.03rem; height:1.03re
 .auth-switch { display:block; margin:15px 0 0; font-size:.9rem; }
 .password-field { position:relative; }
 .password-field input { padding-right:42px; }
-.password-field button { position:absolute; right:5px; top:0; height:100%; padding:0 9px; }
+.password-field button { position:absolute; right:5px; top:0; height:2.55rem; padding:0 9px; }
 @media (min-width:1000px) {
   body.nav-collapsed { --sidebar:72px; }
   body.nav-collapsed .brand { padding-left:15px; }

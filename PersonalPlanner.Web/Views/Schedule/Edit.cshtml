@@ -4,7 +4,8 @@
 }
 <div class="page-heading"><div><h1>@ViewData["Title"]</h1><p>Chọn ngày kết thúc riêng cho công việc qua nửa đêm.</p></div><a class="btn btn-outline-secondary" asp-action="Index">Về lịch trình</a></div>
 <form method="post" asp-action="Edit" asp-route-id="@(Model.Id == 0 ? null : Model.Id)" class="card panel form-stack edit-form">
-    <div asp-validation-summary="All" class="validation-summary"></div>
+    <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+    <input type="hidden" asp-for="Input.ProjectId" /><input type="hidden" asp-for="Input.ProjectTaskId" />
     <label asp-for="Input.Title">Tiêu đề</label><input class="form-control" asp-for="Input.Title" maxlength="200" required />
     <div class="form-grid">
         <div><label asp-for="Input.CategoryId">Danh mục</label><select class="form-select" asp-for="Input.CategoryId" required>
@@ -41,6 +42,6 @@
     <label asp-for="Input.Checklist">Checklist · một mục mỗi dòng</label><textarea asp-for="Input.Checklist" class="form-control" rows="4"></textarea>
     <label asp-for="Input.Resources">Tài liệu · một URL mỗi dòng</label><textarea asp-for="Input.Resources" class="form-control" rows="3"></textarea>
     <label asp-for="Input.Notes">Ghi chú</label><textarea asp-for="Input.Notes" class="form-control" rows="3"></textarea>
-    <label class="check-label"><input asp-for="Input.AcceptConflict" /> Vẫn lưu nếu có trùng giờ</label>
+    <label class="check-label"><input asp-for="Input.AcceptConflict" /> Cho phép trùng giờ với công việc khác</label>
     <div><button class="btn btn-primary"><i class="bi bi-check2"></i> Lưu công việc</button></div>
 </form>

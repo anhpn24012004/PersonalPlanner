@@ -4,15 +4,15 @@
 <p class="text-muted">Bắt đầu với lịch và mục tiêu của riêng bạn.</p>
 <form asp-action="Register" method="post" class="form-stack">
     <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
-    <label asp-for="FullName">Họ và tên</label><input asp-for="FullName" class="form-control" autocomplete="name" required /><span asp-validation-for="FullName"></span>
-    <label asp-for="Username">Username</label><input asp-for="Username" class="form-control" autocomplete="username" required /><span asp-validation-for="Username"></span>
-    <label asp-for="Email">Địa chỉ email</label><input asp-for="Email" class="form-control" autocomplete="email" required /><span asp-validation-for="Email"></span>
+    <label asp-for="FullName">Họ và tên</label><input asp-for="FullName" class="form-control" autocomplete="name" required />
+    <label asp-for="Username">Username</label><input asp-for="Username" class="form-control" autocomplete="username" required />
+    <label asp-for="Email">Địa chỉ email</label><input asp-for="Email" class="form-control" autocomplete="email" required />
     <label asp-for="Password">Mật khẩu</label>
     <div class="password-field"><input asp-for="Password" class="form-control" autocomplete="new-password" minlength="8" required /><button type="button" data-password aria-label="Hiện mật khẩu"><i class="bi bi-eye"></i></button></div>
-    <small class="text-muted">Từ 8 ký tự, có chữ hoa, chữ thường và số.</small><span asp-validation-for="Password"></span>
-    <label asp-for="ConfirmPassword">Xác nhận mật khẩu</label><input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" required /><span asp-validation-for="ConfirmPassword"></span>
+    <small class="text-muted">Từ 8 ký tự, có chữ hoa, chữ thường và số.</small>
+    <label asp-for="ConfirmPassword">Xác nhận mật khẩu</label><input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" required />
     <details><summary>Điều khoản sử dụng</summary><small>Lịch và nhật ký thuộc tài khoản của bạn. Khi bật nhà cung cấp AI thật, prompt và các tùy chọn đã chọn được chuyển đến nhà cung cấp.</small></details>
-    <label class="check-label"><input asp-for="AcceptTerms" required /> Tôi đồng ý điều khoản sử dụng</label><span asp-validation-for="AcceptTerms"></span>
+    <label class="check-label"><input asp-for="AcceptTerms" required /> Tôi đồng ý điều khoản sử dụng</label>
     <button class="btn btn-primary btn-wide">Tạo tài khoản</button>
 </form>
 <p class="auth-switch">Đã có tài khoản? <a asp-action="Login">Đăng nhập</a></p>

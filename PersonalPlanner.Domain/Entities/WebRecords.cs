@@ -16,8 +16,13 @@ public sealed class RefreshToken
 
 public sealed class AiDraft
 {
+    public string? TaskAssignmentsJson { get; set; }
+    public int? StudyScheduleId { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
     public string UserId { get; set; } = "";
+    public int? RoadmapProjectId { get; set; }
+    public int? ProjectDayMinutes { get; set; }
+    public int? ProjectDayMilestoneId { get; set; }
     public DateOnly Day { get; set; }
     public string Json { get; set; } = "";
     public string Source { get; set; } = "";
@@ -49,6 +54,9 @@ public sealed class SystemOptions
 {
     public int Id { get; set; } = 1;
     public int? DailyAiLimit { get; set; }
+    public string? AiRoutingJson { get; set; }
+    public DateOnly? PaidAiUsageDay { get; set; }
+    public int PaidAiAttempts { get; set; }
 }
 
 public sealed class AuditEvent
@@ -56,5 +64,7 @@ public sealed class AuditEvent
     public long Id { get; set; }
     public string? UserId { get; set; }
     public string EventType { get; set; } = "";
+    public string? LoginDevice { get; set; }
+    public string? LoginLocation { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

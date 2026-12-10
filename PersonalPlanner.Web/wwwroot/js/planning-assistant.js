@@ -106,7 +106,8 @@
                     ui.actions.append(button("Tải lại phiên", () => refresh(true)));
                 }
             }
-            showError(error.message);
+            const form = ui.body.querySelector("form");
+            if (!form || !Planner.showFieldErrors(form, error)) showError(error.message);
         } finally {
             loading(false);
         }
@@ -118,6 +119,7 @@
         const wrapper = element("div", field.type === "textarea" || field.type === "checkbox" ? "planning-wide" : "");
         const input = element(field.type === "textarea" ? "textarea" : field.type === "select" ? "select" : "input");
         input.id = "planning-field-" + ++fieldId;
+        input.name = field.key;
         const label = element("label", "", field.label);
         label.htmlFor = input.id;
         input.required = field.required;
@@ -198,7 +200,8 @@
             return input;
         });
         wrapper.append(options);
-        return { wrapper, read: () => checks.filter(input => input.checked).map(input => input.value) };
+        checks.forEach(input => { input.name = field.key; });
+        return { wrapper, input: checks.at(-1), read: () => checks.filter(input => input.checked).map(input => input.value) };
     }
 
     function fieldsGrid(container, fields, values) {
@@ -252,7 +255,12 @@
 
         form.append(list, addButton);
         (values || []).forEach(value => add(value));
-        return { add, read: () => rows.map(row => readFields(row.controls)) };
+        return { add, read: () => rows.map((row, index) => {
+            for (const [key, control] of Object.entries(row.controls)) {
+                if (control.input) control.input.name = question.rowsKey + "[" + index + "]." + key;
+            }
+            return readFields(row.controls);
+        }) };
     }
 
     function renderQuestion(question) {
@@ -285,7 +293,7 @@
             event.preventDefault();
             const response = readFields(fields);
             if (question.key === "activities" && response.selected.length === 0) {
-                showError("Chọn ít nhất một hoạt động hoặc để AI tự cân đối.");
+                Planner.showFieldErrors(form, { fields: { selected: ["Chọn ít nhất một hoạt động hoặc để AI tự cân đối."] } });
                 form.querySelector("input").focus();
                 return;
             }

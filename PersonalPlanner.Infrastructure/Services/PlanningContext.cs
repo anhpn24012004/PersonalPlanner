@@ -7,8 +7,39 @@ using PersonalPlanner.Infrastructure.Data;
 
 namespace PersonalPlanner.Infrastructure.Services;
 
-public sealed class PlanningContext(PlannerDb db, PlannerSchedules schedules)
+public sealed record DailyPlanningContext(PersonalPreferences? Preferences, int AvailableMinutes, string[] Activities);
+
+public sealed class PlanningContext(PlannerDb db, PlannerSchedules schedules, WeeklyRoutines routines)
 {
+    public async Task<DailyPlanningContext> DailyAsync(string owner, DateOnly day, string zone, CancellationToken ct)
+    {
+        var prefs = await db.PersonalPreferences.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == owner, ct);
+        var range = PlannerTime.Day(day, zone);
+        var booked = await db.ScheduleItems.AsNoTracking().Where(x => x.UserId == owner && !x.IsDeleted &&
+            x.StartsAt < range.End && x.EndsAt > range.Start && x.State != TaskState.Skipped && x.State != TaskState.Deferred)
+            .Select(x => new { x.StartsAt, x.EndsAt }).ToListAsync(ct);
+        var slots = await routines.RangeAsync(owner, zone, range.Start, range.End, ct);
+        var types = await db.Projects.AsNoTracking().Where(x => x.UserId == owner && x.Status == ProjectStatus.Active &&
+                x.Start <= day && x.Due >= day)
+            .Select(x => x.Category.Kind).Distinct().ToArrayAsync(ct);
+        var from = prefs?.Wake is TimeOnly wake ? PlannerTime.ToUtc(day.ToDateTime(wake), zone) : range.Start;
+        var to = prefs?.Sleep is TimeOnly sleep ? PlannerTime.ToUtc(day.ToDateTime(sleep), zone) : range.End;
+        var occupied = booked.Select(x => (x.StartsAt, x.EndsAt))
+            .Concat(slots.Select(x => (x.Start, x.End))).OrderBy(x => x.Item1);
+        var free = 0;
+        var cursor = from;
+        foreach (var (start, end) in occupied)
+        {
+            if (end <= cursor || start >= to) continue;
+            if (start > cursor) free += (int)(start - cursor).TotalMinutes;
+            cursor = end > to ? to : end;
+        }
+        free += Math.Max(0, (int)(to - cursor).TotalMinutes);
+        var activities = types.Select(x => x switch { CategoryKind.Study => "study", CategoryKind.Work => "work", _ => "personal" })
+            .Distinct().ToArray();
+        return new(prefs, free, activities);
+    }
+
     public async Task<IReadOnlyList<PlanningBlock>> BusyAsync(string owner, DateOnly day, string zone, CancellationToken ct)
     {
         var (start, end) = PlannerTime.Day(day, zone);

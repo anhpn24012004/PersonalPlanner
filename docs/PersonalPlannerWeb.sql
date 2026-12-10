@@ -876,3 +876,748 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    ALTER TABLE [ScheduleItems] ADD [CarryOverFromId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    ALTER TABLE [ScheduleItems] ADD [FocusMinutes] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    ALTER TABLE [ScheduleItems] ADD [ManualActualMinutes] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    ALTER TABLE [ScheduleItems] ADD [ProjectId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    ALTER TABLE [ScheduleItems] ADD [ProjectTaskId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    ALTER TABLE [AiDrafts] ADD [RoadmapProjectId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    ALTER TABLE [Goals] ADD CONSTRAINT [AK_Goals_UserId_Id] UNIQUE ([UserId], [Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE TABLE [NotificationPreferences] (
+        [UserId] nvarchar(450) NOT NULL,
+        [LeadMinutes] int NOT NULL,
+        [QuietFrom] time NULL,
+        [QuietUntil] time NULL,
+        [Morning] time NOT NULL,
+        [Evening] time NOT NULL,
+        [Digest] bit NOT NULL,
+        CONSTRAINT [PK_NotificationPreferences] PRIMARY KEY ([UserId]),
+        CONSTRAINT [FK_NotificationPreferences_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE TABLE [Notifications] (
+        [Id] bigint NOT NULL IDENTITY,
+        [UserId] nvarchar(450) NOT NULL,
+        [EventKey] nvarchar(140) NOT NULL,
+        [Kind] nvarchar(30) NOT NULL,
+        [Title] nvarchar(260) NOT NULL,
+        [Link] nvarchar(250) NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [ReadAt] datetime2 NULL,
+        [DeletedAt] datetime2 NULL,
+        [PushCompletedAt] datetime2 NULL,
+        [NextPushAt] datetime2 NULL,
+        [PushAttempts] int NOT NULL,
+        CONSTRAINT [PK_Notifications] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Notifications_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE TABLE [OnboardingStates] (
+        [UserId] nvarchar(450) NOT NULL,
+        [Step] int NOT NULL,
+        [Revision] int NOT NULL,
+        [AnswersJson] nvarchar(max) NOT NULL,
+        [CompletedAt] datetime2 NULL,
+        [Deferred] bit NOT NULL,
+        CONSTRAINT [PK_OnboardingStates] PRIMARY KEY ([UserId]),
+        CONSTRAINT [FK_OnboardingStates_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE TABLE [PersonalPreferences] (
+        [UserId] nvarchar(450) NOT NULL,
+        [Wake] time NULL,
+        [Sleep] time NULL,
+        [DailyMinutes] int NOT NULL,
+        [WeeklyMinutes] int NOT NULL,
+        CONSTRAINT [PK_PersonalPreferences] PRIMARY KEY ([UserId]),
+        CONSTRAINT [FK_PersonalPreferences_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE TABLE [Projects] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] nvarchar(450) NOT NULL,
+        [CategoryId] int NOT NULL,
+        [Name] nvarchar(140) NOT NULL,
+        [Description] nvarchar(1500) NOT NULL,
+        [Level] nvarchar(140) NOT NULL,
+        [Outcome] nvarchar(600) NOT NULL,
+        [Start] date NOT NULL,
+        [Due] date NOT NULL,
+        [Priority] int NOT NULL,
+        [Status] int NOT NULL,
+        CONSTRAINT [PK_Projects] PRIMARY KEY ([Id]),
+        CONSTRAINT [AK_Projects_UserId_Id] UNIQUE ([UserId], [Id]),
+        CONSTRAINT [CK_Project_Dates] CHECK ([Due] >= [Start]),
+        CONSTRAINT [FK_Projects_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_Projects_Categories_UserId_CategoryId] FOREIGN KEY ([UserId], [CategoryId]) REFERENCES [Categories] ([UserId], [Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE TABLE [PushSubscriptions] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] nvarchar(450) NOT NULL,
+        [Endpoint] nvarchar(2048) NOT NULL,
+        [EndpointHash] varchar(64) NOT NULL,
+        [PublicKey] nvarchar(180) NOT NULL,
+        [AuthSecret] nvarchar(80) NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_PushSubscriptions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_PushSubscriptions_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE TABLE [GoalProjects] (
+        [UserId] nvarchar(450) NOT NULL,
+        [GoalId] int NOT NULL,
+        [ProjectId] int NOT NULL,
+        CONSTRAINT [PK_GoalProjects] PRIMARY KEY ([UserId], [GoalId], [ProjectId]),
+        CONSTRAINT [FK_GoalProjects_Goals_UserId_GoalId] FOREIGN KEY ([UserId], [GoalId]) REFERENCES [Goals] ([UserId], [Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_GoalProjects_Projects_UserId_ProjectId] FOREIGN KEY ([UserId], [ProjectId]) REFERENCES [Projects] ([UserId], [Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE TABLE [ProjectMilestones] (
+        [Id] int NOT NULL IDENTITY,
+        [ProjectId] int NOT NULL,
+        [Title] nvarchar(180) NOT NULL,
+        [Due] date NOT NULL,
+        [Completed] bit NOT NULL,
+        [PersonalProjectId] int NULL,
+        CONSTRAINT [PK_ProjectMilestones] PRIMARY KEY ([Id]),
+        CONSTRAINT [AK_ProjectMilestones_ProjectId_Id] UNIQUE ([ProjectId], [Id]),
+        CONSTRAINT [FK_ProjectMilestones_Projects_PersonalProjectId] FOREIGN KEY ([PersonalProjectId]) REFERENCES [Projects] ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE TABLE [TimeBudget] (
+        [ProjectId] int NOT NULL,
+        [Minimum] int NOT NULL,
+        [Desired] int NOT NULL,
+        [Maximum] int NOT NULL,
+        [Weekly] int NOT NULL,
+        [Days] int NOT NULL,
+        [Priority] int NOT NULL,
+        [CarryOver] bit NOT NULL,
+        CONSTRAINT [PK_TimeBudget] PRIMARY KEY ([ProjectId]),
+        CONSTRAINT [CK_TimeBudget_Minutes] CHECK ([Minimum] >= 0 AND [Minimum] <= [Desired] AND [Desired] <= [Maximum] AND [Maximum] <= 1440 AND [Weekly] BETWEEN 0 AND 10080 AND [Days] BETWEEN 1 AND 127),
+        CONSTRAINT [FK_TimeBudget_Projects_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [Projects] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE TABLE [WeeklyRoutines] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] nvarchar(450) NOT NULL,
+        [CategoryId] int NOT NULL,
+        [ProjectId] int NULL,
+        [Title] nvarchar(180) NOT NULL,
+        [Days] int NOT NULL,
+        [Begins] time NOT NULL,
+        [Ends] time NOT NULL,
+        [EffectiveFrom] date NOT NULL,
+        [EffectiveThrough] date NULL,
+        [Locked] bit NOT NULL,
+        [ReminderMinutes] int NULL,
+        CONSTRAINT [PK_WeeklyRoutines] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_WeeklyRoutine_Window] CHECK ([Days] BETWEEN 1 AND 127 AND [Begins] <> [Ends] AND ([EffectiveThrough] IS NULL OR [EffectiveThrough] >= [EffectiveFrom])),
+        CONSTRAINT [FK_WeeklyRoutines_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_WeeklyRoutines_Categories_UserId_CategoryId] FOREIGN KEY ([UserId], [CategoryId]) REFERENCES [Categories] ([UserId], [Id]),
+        CONSTRAINT [FK_WeeklyRoutines_Projects_UserId_ProjectId] FOREIGN KEY ([UserId], [ProjectId]) REFERENCES [Projects] ([UserId], [Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE TABLE [ProjectTasks] (
+        [Id] int NOT NULL IDENTITY,
+        [ProjectId] int NOT NULL,
+        [MilestoneId] int NULL,
+        [PrerequisiteId] int NULL,
+        [Title] nvarchar(180) NOT NULL,
+        [Outcome] nvarchar(600) NOT NULL,
+        [Minutes] int NOT NULL,
+        [Due] date NOT NULL,
+        [Priority] int NOT NULL,
+        [Completed] bit NOT NULL,
+        [PersonalProjectId] int NULL,
+        CONSTRAINT [PK_ProjectTasks] PRIMARY KEY ([Id]),
+        CONSTRAINT [AK_ProjectTasks_ProjectId_Id] UNIQUE ([ProjectId], [Id]),
+        CONSTRAINT [CK_ProjectTask_Minutes] CHECK ([Minutes] BETWEEN 1 AND 1440),
+        CONSTRAINT [FK_ProjectTasks_ProjectMilestones_ProjectId_MilestoneId] FOREIGN KEY ([ProjectId], [MilestoneId]) REFERENCES [ProjectMilestones] ([ProjectId], [Id]),
+        CONSTRAINT [FK_ProjectTasks_ProjectTasks_ProjectId_PrerequisiteId] FOREIGN KEY ([ProjectId], [PrerequisiteId]) REFERENCES [ProjectTasks] ([ProjectId], [Id]),
+        CONSTRAINT [FK_ProjectTasks_Projects_PersonalProjectId] FOREIGN KEY ([PersonalProjectId]) REFERENCES [Projects] ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE TABLE [TimeBudgetOverrides] (
+        [Id] int NOT NULL IDENTITY,
+        [ProjectId] int NOT NULL,
+        [CalendarDate] date NULL,
+        [Weekday] int NULL,
+        [Minimum] int NOT NULL,
+        [Desired] int NOT NULL,
+        [Maximum] int NOT NULL,
+        CONSTRAINT [PK_TimeBudgetOverrides] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_TimeBudgetOverride_Scope] CHECK ((([CalendarDate] IS NOT NULL AND [Weekday] IS NULL) OR ([CalendarDate] IS NULL AND [Weekday] IS NOT NULL AND [Weekday] BETWEEN 0 AND 6)) AND [Minimum] >= 0 AND [Minimum] <= [Desired] AND [Desired] <= [Maximum] AND [Maximum] <= 1440),
+        CONSTRAINT [FK_TimeBudgetOverrides_TimeBudget_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [TimeBudget] ([ProjectId]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE TABLE [RoutineExceptions] (
+        [WeeklyRoutineId] int NOT NULL,
+        [Date] date NOT NULL,
+        [Cancelled] bit NOT NULL,
+        [StartsLocal] datetime2 NULL,
+        [EndsLocal] datetime2 NULL,
+        CONSTRAINT [PK_RoutineExceptions] PRIMARY KEY ([WeeklyRoutineId], [Date]),
+        CONSTRAINT [FK_RoutineExceptions_WeeklyRoutines_WeeklyRoutineId] FOREIGN KEY ([WeeklyRoutineId]) REFERENCES [WeeklyRoutines] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE TABLE [ProjectChecks] (
+        [Id] int NOT NULL IDENTITY,
+        [ProjectTaskId] int NOT NULL,
+        [Text] nvarchar(280) NOT NULL,
+        [Done] bit NOT NULL,
+        CONSTRAINT [PK_ProjectChecks] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ProjectChecks_ProjectTasks_ProjectTaskId] FOREIGN KEY ([ProjectTaskId]) REFERENCES [ProjectTasks] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_ScheduleItems_ProjectId_ProjectTaskId] ON [ScheduleItems] ([ProjectId], [ProjectTaskId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_ScheduleItems_UserId_CarryOverFromId] ON [ScheduleItems] ([UserId], [CarryOverFromId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_ScheduleItems_UserId_ProjectId_StartsAt] ON [ScheduleItems] ([UserId], [ProjectId], [StartsAt]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_AiDrafts_UserId_RoadmapProjectId] ON [AiDrafts] ([UserId], [RoadmapProjectId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_GoalProjects_UserId_ProjectId] ON [GoalProjects] ([UserId], [ProjectId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_Notifications_PushCompletedAt_NextPushAt] ON [Notifications] ([PushCompletedAt], [NextPushAt]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_Notifications_UserId_CreatedAt] ON [Notifications] ([UserId], [CreatedAt]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Notifications_UserId_EventKey] ON [Notifications] ([UserId], [EventKey]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_ProjectChecks_ProjectTaskId] ON [ProjectChecks] ([ProjectTaskId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_ProjectMilestones_PersonalProjectId] ON [ProjectMilestones] ([PersonalProjectId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_Projects_UserId_CategoryId] ON [Projects] ([UserId], [CategoryId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_Projects_UserId_Status_Due] ON [Projects] ([UserId], [Status], [Due]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_ProjectTasks_PersonalProjectId] ON [ProjectTasks] ([PersonalProjectId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_ProjectTasks_ProjectId_MilestoneId] ON [ProjectTasks] ([ProjectId], [MilestoneId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_ProjectTasks_ProjectId_PrerequisiteId] ON [ProjectTasks] ([ProjectId], [PrerequisiteId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_PushSubscriptions_EndpointHash] ON [PushSubscriptions] ([EndpointHash]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_PushSubscriptions_UserId] ON [PushSubscriptions] ([UserId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_TimeBudgetOverrides_ProjectId_CalendarDate] ON [TimeBudgetOverrides] ([ProjectId], [CalendarDate]) WHERE [CalendarDate] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_TimeBudgetOverrides_ProjectId_Weekday] ON [TimeBudgetOverrides] ([ProjectId], [Weekday]) WHERE [Weekday] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_WeeklyRoutines_UserId_CategoryId] ON [WeeklyRoutines] ([UserId], [CategoryId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_WeeklyRoutines_UserId_EffectiveFrom] ON [WeeklyRoutines] ([UserId], [EffectiveFrom]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    CREATE INDEX [IX_WeeklyRoutines_UserId_ProjectId] ON [WeeklyRoutines] ([UserId], [ProjectId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    ALTER TABLE [AiDrafts] ADD CONSTRAINT [FK_AiDrafts_Projects_UserId_RoadmapProjectId] FOREIGN KEY ([UserId], [RoadmapProjectId]) REFERENCES [Projects] ([UserId], [Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    ALTER TABLE [ScheduleItems] ADD CONSTRAINT [FK_ScheduleItems_ProjectTasks_ProjectId_ProjectTaskId] FOREIGN KEY ([ProjectId], [ProjectTaskId]) REFERENCES [ProjectTasks] ([ProjectId], [Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    ALTER TABLE [ScheduleItems] ADD CONSTRAINT [FK_ScheduleItems_Projects_UserId_ProjectId] FOREIGN KEY ([UserId], [ProjectId]) REFERENCES [Projects] ([UserId], [Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    ALTER TABLE [ScheduleItems] ADD CONSTRAINT [FK_ScheduleItems_ScheduleItems_UserId_CarryOverFromId] FOREIGN KEY ([UserId], [CarryOverFromId]) REFERENCES [ScheduleItems] ([UserId], [Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093200_PersonalPlanningV3'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207093200_PersonalPlanningV3', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093653_PushDeliveryRecords'
+)
+BEGIN
+    CREATE TABLE [PushDeliveries] (
+        [NotificationId] bigint NOT NULL,
+        [SubscriptionId] int NOT NULL,
+        CONSTRAINT [PK_PushDeliveries] PRIMARY KEY ([NotificationId], [SubscriptionId]),
+        CONSTRAINT [FK_PushDeliveries_Notifications_NotificationId] FOREIGN KEY ([NotificationId]) REFERENCES [Notifications] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093653_PushDeliveryRecords'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207093653_PushDeliveryRecords', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100259_LinkProjectRoadmap'
+)
+BEGIN
+    EXEC(N'
+        IF EXISTS (SELECT 1 FROM [ProjectMilestones] WHERE [ProjectId] = 0 AND [PersonalProjectId] IS NOT NULL)
+            OR EXISTS (SELECT 1 FROM [ProjectTasks] WHERE [ProjectId] = 0 AND [PersonalProjectId] IS NOT NULL)
+        BEGIN
+            ALTER TABLE [ProjectTasks] DROP CONSTRAINT [FK_ProjectTasks_ProjectMilestones_ProjectId_MilestoneId],
+                [FK_ProjectTasks_ProjectTasks_ProjectId_PrerequisiteId];
+            UPDATE [ProjectMilestones] SET [ProjectId] = [PersonalProjectId]
+                WHERE [ProjectId] = 0 AND [PersonalProjectId] IS NOT NULL;
+            UPDATE [ProjectTasks] SET [ProjectId] = [PersonalProjectId]
+                WHERE [ProjectId] = 0 AND [PersonalProjectId] IS NOT NULL;
+            ALTER TABLE [ProjectTasks] WITH CHECK ADD CONSTRAINT [FK_ProjectTasks_ProjectMilestones_ProjectId_MilestoneId]
+                FOREIGN KEY ([ProjectId], [MilestoneId]) REFERENCES [ProjectMilestones] ([ProjectId], [Id]);
+            ALTER TABLE [ProjectTasks] WITH CHECK ADD CONSTRAINT [FK_ProjectTasks_ProjectTasks_ProjectId_PrerequisiteId]
+                FOREIGN KEY ([ProjectId], [PrerequisiteId]) REFERENCES [ProjectTasks] ([ProjectId], [Id]);
+        END;
+    ');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100259_LinkProjectRoadmap'
+)
+BEGIN
+    ALTER TABLE [ProjectMilestones] DROP CONSTRAINT [FK_ProjectMilestones_Projects_PersonalProjectId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100259_LinkProjectRoadmap'
+)
+BEGIN
+    ALTER TABLE [ProjectTasks] DROP CONSTRAINT [FK_ProjectTasks_Projects_PersonalProjectId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100259_LinkProjectRoadmap'
+)
+BEGIN
+    DROP INDEX [IX_ProjectTasks_PersonalProjectId] ON [ProjectTasks];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100259_LinkProjectRoadmap'
+)
+BEGIN
+    DROP INDEX [IX_ProjectMilestones_PersonalProjectId] ON [ProjectMilestones];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100259_LinkProjectRoadmap'
+)
+BEGIN
+    DECLARE @var nvarchar(max);
+    SELECT @var = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[ProjectTasks]') AND [c].[name] = N'PersonalProjectId');
+    IF @var IS NOT NULL EXEC(N'ALTER TABLE [ProjectTasks] DROP CONSTRAINT ' + @var + ';');
+    ALTER TABLE [ProjectTasks] DROP COLUMN [PersonalProjectId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100259_LinkProjectRoadmap'
+)
+BEGIN
+    DECLARE @var1 nvarchar(max);
+    SELECT @var1 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[ProjectMilestones]') AND [c].[name] = N'PersonalProjectId');
+    IF @var1 IS NOT NULL EXEC(N'ALTER TABLE [ProjectMilestones] DROP CONSTRAINT ' + @var1 + ';');
+    ALTER TABLE [ProjectMilestones] DROP COLUMN [PersonalProjectId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100259_LinkProjectRoadmap'
+)
+BEGIN
+    ALTER TABLE [ProjectMilestones] ADD CONSTRAINT [FK_ProjectMilestones_Projects_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [Projects] ([Id]) ON DELETE CASCADE;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100259_LinkProjectRoadmap'
+)
+BEGIN
+    ALTER TABLE [ProjectTasks] ADD CONSTRAINT [FK_ProjectTasks_Projects_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [Projects] ([Id]) ON DELETE CASCADE;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100259_LinkProjectRoadmap'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207100259_LinkProjectRoadmap', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207101258_ProjectDailyTaskDraft'
+)
+BEGIN
+    ALTER TABLE [AiDrafts] ADD [ProjectDayMilestoneId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207101258_ProjectDailyTaskDraft'
+)
+BEGIN
+    ALTER TABLE [AiDrafts] ADD [ProjectDayMinutes] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207101258_ProjectDailyTaskDraft'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207101258_ProjectDailyTaskDraft', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207103233_LoginSessionMetadata'
+)
+BEGIN
+    ALTER TABLE [AuditEvents] ADD [LoginDevice] nvarchar(100) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207103233_LoginSessionMetadata'
+)
+BEGIN
+    ALTER TABLE [AuditEvents] ADD [LoginLocation] nvarchar(160) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207103233_LoginSessionMetadata'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207103233_LoginSessionMetadata', N'10.0.14');
+END;
+
+COMMIT;
+GO
+

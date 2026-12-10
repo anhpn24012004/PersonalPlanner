@@ -6,7 +6,7 @@
 }
 <div class="page-heading"><div><h1>@ViewData["Title"]</h1><p>Chọn chỉ tiêu và các công việc đóng góp cho mục tiêu.</p></div><a asp-action="Index" class="btn btn-outline-secondary">Về mục tiêu</a></div>
 <form method="post" asp-action="Edit" asp-route-id="@((int)ViewBag.Id == 0 ? null : (int?)ViewBag.Id)" class="card panel form-stack edit-form">
-    <div asp-validation-summary="All" class="validation-summary"></div>
+    <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
     <label asp-for="Title">Tên mục tiêu</label><input asp-for="Title" required class="form-control" />
     <label asp-for="Description">Mô tả</label><textarea asp-for="Description" class="form-control" rows="3"></textarea>
     <div class="form-grid">

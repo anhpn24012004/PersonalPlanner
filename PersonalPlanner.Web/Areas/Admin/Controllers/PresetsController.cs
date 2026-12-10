@@ -30,9 +30,10 @@ public sealed class PresetsController(PlannerDb db) : Controller
         var row = id == 0 ? new CategoryPreset() : rows.SingleOrDefault(x => x.Id == id);
         if (row is null) return NotFound();
         var name = input.Name.Trim();
-        if (name.Length == 0 || !ScheduleService.ValidColor(input.Color)) ModelState.AddModelError("", "Nhập tên và mã màu hợp lệ.");
+        if (name.Length == 0) ModelState.AddModelError(nameof(input.Name), "Nhập tên danh mục.");
         else if (rows.Any(x => x.Id != id && x.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
-            ModelState.AddModelError("", "Tên đã được dùng.");
+            ModelState.AddModelError(nameof(input.Name), "Tên đã được dùng.");
+        if (!ScheduleService.ValidColor(input.Color)) ModelState.AddModelError(nameof(input.Color), "Nhập mã màu hợp lệ.");
         if (!ModelState.IsValid) return Page(id, rows, input);
         row.Name = name;
         row.Color = input.Color;

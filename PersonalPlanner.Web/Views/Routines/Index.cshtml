@@ -1,0 +1,76 @@
+@using PersonalPlanner.Infrastructure.Services
+@model IReadOnlyList<WeeklyRoutine>
+@{
+    ViewData["Title"] = "Lịch cố định";
+    var week = (DateOnly)ViewBag.Week;
+    var zone = (string)ViewBag.Zone;
+    var edit = (WeeklyRoutine?)ViewBag.Edit;
+    var input = (RoutineInput)ViewBag.Routine;
+    var future = (DateOnly?)ViewBag.Future;
+    var daysInvalid = ViewData.ModelState.TryGetValue("Days", out var dayState) && dayState.Errors.Count > 0;
+    var slots = (IReadOnlyList<RoutineSlot>)ViewBag.Slots;
+}
+<div class="page-heading"><div><h1>Lịch cố định theo tuần</h1><p>@week.ToString("dd/MM/yyyy") – @week.AddDays(6).ToString("dd/MM/yyyy")</p></div>
+    <div class="toolbar"><a asp-route-date="@week.AddDays(-7).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary">Tuần trước</a>
+    <a asp-route-date="@week.AddDays(7).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary">Tuần sau</a></div></div>
+<div class="detail-grid">
+<div class="stack">
+    @for (var i = 0; i < 7; i++)
+    {
+        var date = week.AddDays(i);
+        <section class="card panel"><h2>@PlanningWeek.Days[i].Label · @date.ToString("dd/MM")</h2>
+            @foreach (var slot in slots.Where(x => DateOnly.FromDateTime(PlannerTime.Local(x.Start, zone)) == date))
+            {
+                var start = PlannerTime.Local(slot.Start, zone); var end = PlannerTime.Local(slot.End, zone);
+                <details class="list-line"><summary>@start.ToString("HH:mm") – @end.ToString("HH:mm") @(end.Date > start.Date ? "(hôm sau)" : "") · @slot.Title @(slot.Locked ? "· Đã khóa" : "· Linh hoạt")</summary>
+                    <form asp-action="Occurrence" method="post" class="form-stack" validation-scope="@($"routine-{slot.Id}-{slot.Day:yyyyMMdd}")">
+                        <input type="hidden" name="id" value="@slot.Id" /><input type="hidden" name="day" value="@slot.Day.ToString("yyyy-MM-dd")" />
+                        <div class="form-grid"><label>Bắt đầu<input name="start" type="datetime-local" class="form-control" value="@start.ToString("yyyy-MM-ddTHH:mm")" /></label>
+                            <label>Kết thúc<input name="end" type="datetime-local" class="form-control" value="@end.ToString("yyyy-MM-ddTHH:mm")" /></label></div>
+                        <div class="toolbar"><button class="btn btn-outline-secondary">Đổi giờ lần này</button>
+                        <button name="cancel" value="true" class="btn btn-outline-danger">Hủy lần này</button></div>
+                    </form>
+                </details>
+            }
+        </section>
+    }
+</div>
+<aside class="stack">
+    <section class="card panel"><h2>@(edit is null ? "Thêm lịch cố định" : "Chỉnh lịch cố định")</h2>
+    <form asp-action="Save" method="post" class="form-stack" validation-scope="routine-edit">
+        <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+        <input type="hidden" name="id" value="@(edit?.Id ?? 0)" />
+        <input type="hidden" name="date" value="@week.ToString("yyyy-MM-dd")" />
+        <label>Tên<input name="Title" class="form-control" maxlength="180" value="@input.Title" required /></label>
+        <label>Danh mục<select name="CategoryId" class="form-select" required>
+            <option value="">Chọn danh mục</option>
+            @foreach (Category category in ViewBag.Categories) { <option value="@category.Id" selected="@(category.Id == input.CategoryId)">@category.Name</option> }
+        </select></label>
+        <label>Dự án<select name="ProjectId" class="form-select"><option value="">Không liên kết</option>
+            @foreach(PersonalProject row in ViewBag.Projects) { <option value="@row.Id" selected="@(row.Id == input.ProjectId)">@row.Name</option> }
+        </select></label>
+        <fieldset aria-describedby="@(daysInvalid ? "routine-days-error" : null)"><legend>Lặp vào</legend><div class="toolbar">
+            @foreach (var day in PlanningWeek.Days) { <label class="check-label"><input type="checkbox" name="Days" value="@day.Day" checked="@input.Days.Contains(day.Day)" data-validation-group /> @day.Label</label> }
+        </div>
+        @if (daysInvalid) { @Html.ValidationMessage("Days", null, new { id = "routine-days-error", @class = "field-validation-error", role = "alert" }) }
+        </fieldset>
+        <div class="form-grid">
+            <label>Bắt đầu<input type="time" name="Begins" class="form-control" value="@input.Begins.ToString("HH:mm")" required /></label>
+            <label>Kết thúc<input type="time" name="Ends" class="form-control" value="@input.Ends.ToString("HH:mm")" required /></label>
+            <label>Hiệu lực từ<input type="date" name="EffectiveFrom" class="form-control" value="@(input.EffectiveFrom == default ? "" : input.EffectiveFrom.ToString("yyyy-MM-dd"))" required /></label>
+            <label>Hiệu lực đến<input type="date" name="EffectiveThrough" class="form-control" value="@input.EffectiveThrough?.ToString("yyyy-MM-dd")" /></label>
+        </div>
+        @if (edit is not null) { <label>Chỉ sửa các lần từ ngày này<input type="date" name="future" class="form-control" value="@future?.ToString("yyyy-MM-dd")" /></label> }
+        <label>Nhắc trước (phút)<input type="number" min="0" max="1440" name="ReminderMinutes" value="@input.ReminderMinutes" class="form-control" /></label>
+        <label class="check-label"><input type="checkbox" name="Locked" value="true" checked="@input.Locked" /> Đánh dấu khung giờ đã khóa</label>
+        <button class="btn btn-primary">Lưu lịch cố định</button>
+    </form></section>
+    <section class="card panel"><h2>Các chuỗi đang lưu</h2>
+        @foreach(var row in Model) {
+            <div class="list-line"><a asp-action="Index" asp-route-id="@row.Id" asp-route-date="@week.ToString("yyyy-MM-dd")">@row.Title</a>
+                <form asp-action="Delete" method="post" data-confirm="Xóa cả chuỗi lịch cố định?">
+                    <input type="hidden" name="id" value="@row.Id" /><button class="btn btn-sm btn-outline-danger">Xóa chuỗi</button>
+                </form></div>
+        }
+    </section>
+</aside></div>

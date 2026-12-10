@@ -4,7 +4,8 @@
     var usage = (IReadOnlyList<AdminUsage>)ViewBag.Usage;
 }
 <div class="page-heading"><div><h1>Quản trị hệ thống</h1><p>Tài khoản, trạng thái truy cập và hạn mức AI.</p></div>
-    <a asp-controller="Presets" asp-action="Index" class="btn btn-outline-secondary">Danh mục mặc định</a></div>
+    <div class="page-actions"><a asp-controller="AiSettings" asp-action="Index" class="btn btn-outline-secondary">Cài đặt AI</a>
+    <a asp-controller="Presets" asp-action="Index" class="btn btn-outline-secondary">Danh mục mặc định</a></div></div>
 <section class="metric-grid">
     <div class="card metric"><span>Tài khoản</span><strong>@ViewBag.UserCount</strong></div>
     <div class="card metric"><span>Tài khoản bị khóa</span><strong>@ViewBag.DisabledCount</strong></div>
@@ -28,7 +29,7 @@
                     @if (row.Username != User.Identity?.Name && !blocked)
                     {
                         <details class="mt-1"><summary>Đổi vai trò</summary>
-                            <form method="post" asp-action="Role" asp-route-id="@row.Id" class="form-stack" data-confirm="Đổi vai trò quản trị và thu hồi các phiên của tài khoản này?">
+                            <form method="post" asp-action="Role" asp-route-id="@row.Id" class="form-stack" validation-scope="@($"admin-role-{row.Id}")" data-confirm="Đổi vai trò quản trị và thu hồi các phiên của tài khoản này?">
                                 <input type="hidden" name="promote" value="@(!row.IsAdmin ? "true" : "false")" />
                                 <input type="password" name="password" class="form-control" autocomplete="current-password" required aria-label="Mật khẩu của quản trị viên" />
                                 <button class="btn btn-sm btn-outline-secondary">@(row.IsAdmin ? "Thu hồi Admin" : "Cấp Admin")</button>
@@ -44,7 +45,7 @@
         </div>
     </section>
     <aside class="stack">
-        <form asp-action="Quota" method="post" class="card panel form-stack"><h2>Hạn mức AI</h2>
+        <form asp-action="Quota" method="post" class="card panel form-stack" validation-scope="admin-quota"><h2>Hạn mức AI</h2>
             <label for="limit">Lượt mỗi tài khoản mỗi ngày</label><input class="form-control" id="limit" name="limit" type="number" min="1" max="100" value="@ViewBag.Limit" required />
             <button class="btn btn-primary">Lưu hạn mức</button>
         </form>

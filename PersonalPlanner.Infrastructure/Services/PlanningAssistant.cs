@@ -78,11 +78,21 @@ public sealed class PlanningAssistant(PlannerDb db, AiSchedules ai, PlanningCont
                         throw new PlannerException("Hãy trả lời câu hỏi này để tiếp tục.");
                     data[question.Key] = command.Action == "skip" ? JsonSerializer.SerializeToElement<object?>(null)
                         : Normalize(question, command.Values);
+                    if (question.Key == "date" && !data.ContainsKey("activities") && Day(data) is DateOnly selectedDay)
+                    {
+                        var profile = await context.DailyAsync(owner, selectedDay, zone, ct);
+                        if (profile.Activities.Length > 0)
+                        {
+                            data["activities"] = JsonSerializer.SerializeToElement(new { selected = profile.Activities });
+                            if (profile.Preferences is { } prefs && !data.ContainsKey("hours"))
+                                data["hours"] = JsonSerializer.SerializeToElement(new { wake = prefs.Wake?.ToString("HH:mm"), sleep = prefs.Sleep?.ToString("HH:mm") });
+                        }
+                    }
                     if (question.Key == "hours")
                     {
                         var hours = data["hours"];
                         if (hours.Time("wake") >= hours.Time("sleep"))
-                            throw new PlannerException("Giờ đi ngủ cần sau giờ thức dậy trong ngày lập lịch.");
+                            throw new PlannerException("Giờ đi ngủ cần sau giờ thức dậy trong ngày lập lịch.", field: "sleep");
                     }
                     var next = Active(data).FirstOrDefault(q => !data.ContainsKey(q.Key));
                     if (next is null) SetReview(row); else SetQuestion(row, next.Key);
@@ -104,6 +114,7 @@ public sealed class PlanningAssistant(PlannerDb db, AiSchedules ai, PlanningCont
     {
         GenerateInput request;
         Dictionary<string, JsonElement> data;
+        CategoryKind[]? projectKinds = null;
         var intent = Guid.NewGuid();
 
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
@@ -121,6 +132,12 @@ public sealed class PlanningAssistant(PlannerDb db, AiSchedules ai, PlanningCont
             if (issues.Count > 0) throw new PlannerException(issues[0].Message);
             var suggestions = Values(data, "preferences").Flag("personalize") ? await context.SuggestionsAsync(owner, day, zone, ct) : [];
             request = PlanningRules.BuildRequest(data, suggestions);
+            var selected = Values(data, "activities").Get("selected").EnumerateArray().Select(x => x.GetString()).ToHashSet();
+            var candidates = new[] { CategoryKind.Study, CategoryKind.Work, CategoryKind.Personal }
+                .Where(kind => selected.Contains("auto") || selected.Contains(kind.ToString().ToLowerInvariant())).ToArray();
+            if (await db.Projects.AnyAsync(p => p.UserId == owner && p.Status == ProjectStatus.Active &&
+                p.Start <= day && candidates.Contains(p.Category.Kind) && p.Tasks.Any(t => !t.Completed), ct))
+                projectKinds = candidates;
             row.Status = PlanningStatus.Generating;
             row.GenerationStartedAt = Now;
             row.DraftId = intent;
@@ -133,18 +150,39 @@ public sealed class PlanningAssistant(PlannerDb db, AiSchedules ai, PlanningCont
 
         try
         {
-            await ai.GenerateAsync(owner, zone, request, ct, planning: new(intent, doc => PlanningRules.ReviewDraft(doc, data)));
+            if (projectKinds is not null)
+            {
+                var day = request.Date!.Value;
+                var reserved = PlanningRules.Fixed(data).Select(block => (
+                    PlannerTime.ToUtc(day.ToDateTime(block.Start), zone),
+                    PlannerTime.ToUtc(day.ToDateTime(block.End), zone))).ToList();
+                foreach (var (time, duration) in new[] { (request.Breakfast, 30), (request.Lunch, 45),
+                    (request.Dinner, 45), (request.Nap, 30) })
+                {
+                    if (time is not TimeOnly at) continue;
+                    var starts = PlannerTime.ToUtc(day.ToDateTime(at), zone);
+                    reserved.Add((starts, starts.AddMinutes(duration)));
+                }
+                await ai.PlanProjectsAsync(owner, zone, day, ct, intent, request.Wake, request.Sleep,
+                    request.BreakMinutes, reserved, kinds: projectKinds);
+            }
+            else await ai.GenerateAsync(owner, zone, request, ct, planning: new(intent, doc => PlanningRules.ReviewDraft(doc, data)));
         }
         catch
         {
-            var now = Now;
-            await db.PlanningConversations.Where(x => x.UserId == owner && x.DraftId == intent && x.Status == PlanningStatus.Generating)
-                .ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, PlanningStatus.ReadyToGenerate)
-                    .SetProperty(x => x.DraftId, (Guid?)null).SetProperty(x => x.GenerationStartedAt, (DateTime?)null)
-                    .SetProperty(x => x.UpdatedAt, now).SetProperty(x => x.Revision, x => x.Revision + 1), CancellationToken.None);
+            await ResetGenerationAsync(owner, intent);
             throw;
         }
         return await ReadAsync(owner, zone, ct);
+    }
+
+    private Task ResetGenerationAsync(string owner, Guid intent)
+    {
+        var now = Now;
+        return db.PlanningConversations.Where(x => x.UserId == owner && x.DraftId == intent && x.Status == PlanningStatus.Generating)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, PlanningStatus.ReadyToGenerate)
+                .SetProperty(x => x.DraftId, (Guid?)null).SetProperty(x => x.GenerationStartedAt, (DateTime?)null)
+                .SetProperty(x => x.UpdatedAt, now).SetProperty(x => x.Revision, x => x.Revision + 1), CancellationToken.None);
     }
 
     private async Task<PlanningView> ViewAsync(string owner, string zone, PlanningConversation row, CancellationToken ct)

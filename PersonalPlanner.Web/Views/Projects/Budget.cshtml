@@ -1,0 +1,24 @@
+@using PersonalPlanner.Infrastructure.Services
+@model IReadOnlyList<ProjectBudget>
+@{ ViewData["Title"] = "Quỹ thời gian"; var week = (DateOnly)ViewBag.Week; var day = (DateOnly)ViewBag.Today; }
+<div class="page-heading"><div><h1>Quỹ thời gian</h1><p>@week.ToString("dd/MM/yyyy") – @week.AddDays(6).ToString("dd/MM/yyyy")</p></div>
+    <div class="toolbar"><a asp-route-date="@week.AddDays(-7).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary">Tuần trước</a>
+    <a asp-route-date="@week.AddDays(7).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary">Tuần sau</a></div></div>
+@if (Model.Count == 0) { <p>Chưa có quỹ thời gian trong tuần. <a asp-action="Index">Mở dự án</a> để thiết lập.</p> }
+<div class="stack">
+@foreach (var row in Model)
+{
+    <section class="card panel">
+        <h2><a asp-action="Details" asp-route-id="@row.Project.Id">@row.Project.Name</a></h2>
+        <p>@row.Actual / @row.WeeklyTarget phút thực tế · @row.Planned phút đã xếp · còn thiếu @row.Remaining phút · @row.Progress%</p>
+        <p>@row.Days.Count(x => x.Day >= day && x.Maximum > 0) ngày hoạt động còn lại · còn @row.Days.Where(x => x.Day >= day).Sum(x => Math.Max(0, x.Maximum - x.Planned)) phút trong quỹ</p>
+        @if (row.Days.Sum(x => x.Maximum) < row.WeeklyTarget || row.Days.Any(x => x.Maximum > 0 && x.Planned > x.Maximum))
+        { <p class="callout warning">Quỹ ngày và mục tiêu tuần chưa cân đối. Điều chỉnh quỹ hoặc kéo dài thời hạn.</p> }
+        <progress class="planner-progress" aria-label="Tiến độ quỹ tuần" max="@Math.Max(1,row.WeeklyTarget)" value="@Math.Min(row.Actual,row.WeeklyTarget)"></progress>
+        <div class="table-responsive"><table class="table">
+            <thead><tr><th>Ngày</th><th>Tối thiểu</th><th>Mong muốn</th><th>Tối đa</th><th>Đã xếp</th><th>Thực tế</th></tr></thead>
+            <tbody>@foreach (var entry in row.Days) { <tr><th scope="row">@entry.Day.ToString("dd/MM")</th><td>@entry.Minimum</td><td>@entry.Desired</td><td>@entry.Maximum</td><td>@entry.Planned</td><td>@entry.Actual</td></tr> }</tbody>
+        </table></div>
+    </section>
+}
+</div>

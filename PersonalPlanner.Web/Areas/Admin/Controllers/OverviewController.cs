@@ -65,7 +65,12 @@ public sealed class OverviewController(PlannerDb db, CurrentUser me, UserManager
     [HttpPost("quota")]
     public async Task<IActionResult> Quota(int limit, CancellationToken ct)
     {
-        if (limit is < 1 or > 100) throw new PlannerException("Giới hạn cần từ 1 đến 100.");
+        if (limit is < 1 or > 100 || !ModelState.IsValid)
+        {
+            if (ModelState.IsValid) ModelState.AddModelError("limit", "Giới hạn cần từ 1 đến 100.");
+            this.KeepFormErrors("admin-quota");
+            return RedirectToAction(nameof(Index));
+        }
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockAsync("admin-options", ct);
         var row = await db.SystemOptions.SingleOrDefaultAsync(x => x.Id == 1, ct);
@@ -84,7 +89,8 @@ public sealed class OverviewController(PlannerDb db, CurrentUser me, UserManager
         var actor = await me.GetAsync();
         if (string.IsNullOrWhiteSpace(password) || !await users.CheckPasswordAsync(actor, password))
         {
-            TempData["Error"] = "Mật khẩu xác nhận chưa đúng.";
+            ModelState.AddModelError("password", "Mật khẩu xác nhận chưa đúng.");
+            this.KeepFormErrors($"admin-role-{id}");
             return RedirectToAction(nameof(Index));
         }
         await using var tx = await db.Database.BeginTransactionAsync(ct);

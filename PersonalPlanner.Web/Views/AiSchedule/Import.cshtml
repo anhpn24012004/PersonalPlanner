@@ -5,7 +5,7 @@
 </div>
 <div class="detail-grid">
     <form asp-action="Import" method="post" enctype="multipart/form-data" class="card panel form-stack">
-        <div asp-validation-summary="All" class="validation-summary"></div>
+        <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
         <label for="json">Nội dung JSON</label><textarea class="form-control mono" id="json" name="json" rows="16" spellcheck="false">@Model</textarea>
         <label for="file">Hoặc chọn tệp .json (tối đa 250 KB)</label><input class="form-control" type="file" name="file" id="file" accept=".json,application/json" />
         <div><button class="btn btn-primary"><i class="bi bi-check2-square"></i> Kiểm tra và xem trước</button></div>

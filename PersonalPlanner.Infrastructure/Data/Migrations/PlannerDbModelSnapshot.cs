@@ -174,11 +174,26 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("ProjectDayMilestoneId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ProjectDayMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RoadmapProjectId")
+                        .HasColumnType("int");
+
                     b.Property<int>("SavedCount")
                         .HasColumnType("int");
 
                     b.Property<string>("Source")
                         .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("StudyScheduleId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TaskAssignmentsJson")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("UserId")
@@ -195,6 +210,11 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("UserId", "CreatedAt");
+
+                    b.HasIndex("UserId", "RoadmapProjectId");
+
+                    b.HasIndex("UserId", "StudyScheduleId", "CreatedAt")
+                        .HasFilter("[StudyScheduleId] IS NOT NULL");
 
                     b.ToTable("AiDrafts");
                 });
@@ -309,6 +329,14 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("LoginDevice")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("LoginLocation")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
 
                     b.Property<string>("UserId")
                         .HasColumnType("nvarchar(450)");
@@ -730,6 +758,24 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                     b.ToTable("GoalMilestones");
                 });
 
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.GoalProject", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("GoalId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.HasKey("UserId", "GoalId", "ProjectId");
+
+                    b.HasIndex("UserId", "ProjectId");
+
+                    b.ToTable("GoalProjects");
+                });
+
             modelBuilder.Entity("PersonalPlanner.Domain.Entities.GoalScheduleItem", b =>
                 {
                     b.Property<int>("GoalId")
@@ -776,6 +822,262 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                     b.ToTable("LearningResources");
                 });
 
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.NotificationPreference", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("Digest")
+                        .HasColumnType("bit");
+
+                    b.Property<TimeOnly>("Evening")
+                        .HasColumnType("time");
+
+                    b.Property<int>("LeadMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly>("Morning")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly?>("QuietFrom")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly?>("QuietUntil")
+                        .HasColumnType("time");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("NotificationPreferences");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.OnboardingState", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("AnswersJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Deferred")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Step")
+                        .HasColumnType("int");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("OnboardingStates");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.PersonalPreferences", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("DailyMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly?>("Sleep")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly?>("Wake")
+                        .HasColumnType("time");
+
+                    b.Property<int>("WeeklyMinutes")
+                        .HasColumnType("int");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("PersonalPreferences");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.PersonalProject", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1500)
+                        .HasColumnType("nvarchar(1500)");
+
+                    b.Property<DateOnly>("Due")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(140)
+                        .HasColumnType("nvarchar(140)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(140)
+                        .HasColumnType("nvarchar(140)");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Start")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CategoryId");
+
+                    b.HasIndex("UserId", "Status", "Due");
+
+                    b.ToTable("Projects", t =>
+                        {
+                            t.HasCheckConstraint("CK_Project_Dates", "[Due] >= [Start]");
+                        });
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.PlannerNotification", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EventKey")
+                        .IsRequired()
+                        .HasMaxLength(140)
+                        .HasColumnType("nvarchar(140)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Link")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<DateTime?>("NextPushAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("PushAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PushCompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PushCompletedAt", "NextPushAt");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.HasIndex("UserId", "EventKey")
+                        .IsUnique();
+
+                    b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.PlannerPushDelivery", b =>
+                {
+                    b.Property<long>("NotificationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SubscriptionId")
+                        .HasColumnType("int");
+
+                    b.HasKey("NotificationId", "SubscriptionId");
+
+                    b.ToTable("PushDeliveries");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.PlannerPushSubscription", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AuthSecret")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<string>("EndpointHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("PublicKey")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EndpointHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PushSubscriptions");
+                });
+
             modelBuilder.Entity("PersonalPlanner.Domain.Entities.PlanningConversation", b =>
                 {
                     b.Property<string>("UserId")
@@ -807,6 +1109,110 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                     b.HasKey("UserId");
 
                     b.ToTable("PlanningConversations");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.ProjectCheck", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Done")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ProjectTaskId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(280)
+                        .HasColumnType("nvarchar(280)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectTaskId");
+
+                    b.ToTable("ProjectChecks");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.ProjectMilestone", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Completed")
+                        .HasColumnType("bit");
+
+                    b.Property<DateOnly>("Due")
+                        .HasColumnType("date");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ProjectMilestones");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.ProjectTask", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Completed")
+                        .HasColumnType("bit");
+
+                    b.Property<DateOnly>("Due")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("MilestoneId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)");
+
+                    b.Property<int?>("PrerequisiteId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "MilestoneId");
+
+                    b.HasIndex("ProjectId", "PrerequisiteId");
+
+                    b.ToTable("ProjectTasks", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProjectTask_Minutes", "[Minutes] BETWEEN 1 AND 1440");
+                        });
                 });
 
             modelBuilder.Entity("PersonalPlanner.Domain.Entities.RefreshToken", b =>
@@ -860,6 +1266,28 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.RoutineException", b =>
+                {
+                    b.Property<int>("WeeklyRoutineId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Cancelled")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("EndsLocal")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("StartsLocal")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("WeeklyRoutineId", "Date");
+
+                    b.ToTable("RoutineExceptions");
+                });
+
             modelBuilder.Entity("PersonalPlanner.Domain.Entities.ScheduleItem", b =>
                 {
                     b.Property<int>("Id")
@@ -869,6 +1297,9 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("ActualMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CarryOverFromId")
                         .HasColumnType("int");
 
                     b.Property<int>("CategoryId")
@@ -892,8 +1323,14 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                     b.Property<DateTime>("EndsAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("FocusMinutes")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<int?>("ManualActualMinutes")
+                        .HasColumnType("int");
 
                     b.Property<string>("Notes")
                         .IsRequired()
@@ -903,6 +1340,12 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ProjectTaskId")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("ReminderAt")
@@ -941,9 +1384,13 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ProjectId", "ProjectTaskId");
+
                     b.HasIndex("SeriesId", "OccurrenceDate")
                         .IsUnique()
                         .HasFilter("[SeriesId] IS NOT NULL AND [OccurrenceDate] IS NOT NULL");
+
+                    b.HasIndex("UserId", "CarryOverFromId");
 
                     b.HasIndex("UserId", "CategoryId");
 
@@ -956,11 +1403,50 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
 
                     b.HasIndex("UserId", "StartsAt");
 
+                    b.HasIndex("UserId", "ProjectId", "StartsAt");
+
                     b.ToTable("ScheduleItems", t =>
                         {
                             t.HasCheckConstraint("CK_Schedule_Actual", "[ActualMinutes] >= 0");
 
                             t.HasCheckConstraint("CK_Schedule_Interval", "[StartsAt] < [EndsAt]");
+                        });
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.ScheduleTask", b =>
+                {
+                    b.Property<int>("ScheduleItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProjectTaskId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PlannedMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("ScheduleItemId", "ProjectTaskId");
+
+                    b.HasIndex("ProjectId", "ProjectTaskId");
+
+                    b.HasIndex("ScheduleItemId", "SortOrder");
+
+                    b.HasIndex("UserId", "ProjectId");
+
+                    b.HasIndex("UserId", "ScheduleItemId");
+
+                    b.ToTable("ScheduleTasks", t =>
+                        {
+                            t.HasCheckConstraint("CK_ScheduleTask_Minutes", "[PlannedMinutes] BETWEEN 1 AND 44640");
                         });
                 });
 
@@ -1082,12 +1568,155 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("int");
 
+                    b.Property<string>("AiRoutingJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int?>("DailyAiLimit")
                         .HasColumnType("int");
+
+                    b.Property<int>("PaidAiAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("PaidAiUsageDay")
+                        .HasColumnType("date");
 
                     b.HasKey("Id");
 
                     b.ToTable("SystemOptions");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.TimeBudget", b =>
+                {
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("CarryOver")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Days")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Desired")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Maximum")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Minimum")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Weekly")
+                        .HasColumnType("int");
+
+                    b.HasKey("ProjectId");
+
+                    b.ToTable("TimeBudget", t =>
+                        {
+                            t.HasCheckConstraint("CK_TimeBudget_Minutes", "[Minimum] >= 0 AND [Minimum] <= [Desired] AND [Desired] <= [Maximum] AND [Maximum] <= 1440 AND [Weekly] BETWEEN 0 AND 10080 AND [Days] BETWEEN 1 AND 127");
+                        });
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.TimeBudgetOverride", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly?>("CalendarDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Desired")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Maximum")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Minimum")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Weekday")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "CalendarDate")
+                        .IsUnique()
+                        .HasFilter("[CalendarDate] IS NOT NULL");
+
+                    b.HasIndex("ProjectId", "Weekday")
+                        .IsUnique()
+                        .HasFilter("[Weekday] IS NOT NULL");
+
+                    b.ToTable("TimeBudgetOverrides", t =>
+                        {
+                            t.HasCheckConstraint("CK_TimeBudgetOverride_Scope", "(([CalendarDate] IS NOT NULL AND [Weekday] IS NULL) OR ([CalendarDate] IS NULL AND [Weekday] IS NOT NULL AND [Weekday] BETWEEN 0 AND 6)) AND [Minimum] >= 0 AND [Minimum] <= [Desired] AND [Desired] <= [Maximum] AND [Maximum] <= 1440");
+                        });
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.WeeklyRoutine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<TimeOnly>("Begins")
+                        .HasColumnType("time");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Days")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("EffectiveThrough")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly>("Ends")
+                        .HasColumnType("time");
+
+                    b.Property<bool>("Locked")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReminderMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CategoryId");
+
+                    b.HasIndex("UserId", "EffectiveFrom");
+
+                    b.HasIndex("UserId", "ProjectId");
+
+                    b.ToTable("WeeklyRoutines", t =>
+                        {
+                            t.HasCheckConstraint("CK_WeeklyRoutine_Window", "[Days] BETWEEN 1 AND 127 AND [Begins] <> [Ends] AND ([EffectiveThrough] IS NULL OR [EffectiveThrough] >= [EffectiveFrom])");
+                        });
                 });
 
             modelBuilder.Entity("PersonalPlanner.Infrastructure.Identity.PlannerUser", b =>
@@ -1240,6 +1869,12 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("PersonalPlanner.Domain.Entities.PersonalProject", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "RoadmapProjectId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
                 });
 
             modelBuilder.Entity("PersonalPlanner.Domain.Entities.AiHistory", b =>
@@ -1333,6 +1968,27 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.GoalProject", b =>
+                {
+                    b.HasOne("PersonalPlanner.Domain.Entities.Goal", "Goal")
+                        .WithMany("ProjectLinks")
+                        .HasForeignKey("UserId", "GoalId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PersonalPlanner.Domain.Entities.PersonalProject", "Project")
+                        .WithMany("Goals")
+                        .HasForeignKey("UserId", "ProjectId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Goal");
+
+                    b.Navigation("Project");
+                });
+
             modelBuilder.Entity("PersonalPlanner.Domain.Entities.GoalScheduleItem", b =>
                 {
                     b.HasOne("PersonalPlanner.Domain.Entities.Goal", null)
@@ -1359,6 +2015,78 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.NotificationPreference", b =>
+                {
+                    b.HasOne("PersonalPlanner.Infrastructure.Identity.PlannerUser", null)
+                        .WithOne()
+                        .HasForeignKey("PersonalPlanner.Domain.Entities.NotificationPreference", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.OnboardingState", b =>
+                {
+                    b.HasOne("PersonalPlanner.Infrastructure.Identity.PlannerUser", null)
+                        .WithOne()
+                        .HasForeignKey("PersonalPlanner.Domain.Entities.OnboardingState", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.PersonalPreferences", b =>
+                {
+                    b.HasOne("PersonalPlanner.Infrastructure.Identity.PlannerUser", null)
+                        .WithOne()
+                        .HasForeignKey("PersonalPlanner.Domain.Entities.PersonalPreferences", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.PersonalProject", b =>
+                {
+                    b.HasOne("PersonalPlanner.Infrastructure.Identity.PlannerUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PersonalPlanner.Domain.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("UserId", "CategoryId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.PlannerNotification", b =>
+                {
+                    b.HasOne("PersonalPlanner.Infrastructure.Identity.PlannerUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.PlannerPushDelivery", b =>
+                {
+                    b.HasOne("PersonalPlanner.Domain.Entities.PlannerNotification", null)
+                        .WithMany()
+                        .HasForeignKey("NotificationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.PlannerPushSubscription", b =>
+                {
+                    b.HasOne("PersonalPlanner.Infrastructure.Identity.PlannerUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PersonalPlanner.Domain.Entities.PlanningConversation", b =>
                 {
                     b.HasOne("PersonalPlanner.Infrastructure.Identity.PlannerUser", null)
@@ -1366,6 +2094,45 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.ProjectCheck", b =>
+                {
+                    b.HasOne("PersonalPlanner.Domain.Entities.ProjectTask", null)
+                        .WithMany("Checklist")
+                        .HasForeignKey("ProjectTaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.ProjectMilestone", b =>
+                {
+                    b.HasOne("PersonalPlanner.Domain.Entities.PersonalProject", null)
+                        .WithMany("Milestones")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.ProjectTask", b =>
+                {
+                    b.HasOne("PersonalPlanner.Domain.Entities.PersonalProject", null)
+                        .WithMany("Tasks")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PersonalPlanner.Domain.Entities.ProjectMilestone", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "MilestoneId")
+                        .HasPrincipalKey("ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("PersonalPlanner.Domain.Entities.ProjectTask", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "PrerequisiteId")
+                        .HasPrincipalKey("ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
                 });
 
             modelBuilder.Entity("PersonalPlanner.Domain.Entities.RefreshToken", b =>
@@ -1377,6 +2144,15 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.RoutineException", b =>
+                {
+                    b.HasOne("PersonalPlanner.Domain.Entities.WeeklyRoutine", null)
+                        .WithMany("Exceptions")
+                        .HasForeignKey("WeeklyRoutineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PersonalPlanner.Domain.Entities.ScheduleItem", b =>
                 {
                     b.HasOne("PersonalPlanner.Infrastructure.Identity.PlannerUser", null)
@@ -1385,12 +2161,30 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.HasOne("PersonalPlanner.Domain.Entities.ProjectTask", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "ProjectTaskId")
+                        .HasPrincipalKey("ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("PersonalPlanner.Domain.Entities.ScheduleItem", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "CarryOverFromId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("PersonalPlanner.Domain.Entities.Category", "Category")
                         .WithMany()
                         .HasForeignKey("UserId", "CategoryId")
                         .HasPrincipalKey("UserId", "Id")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("PersonalPlanner.Domain.Entities.PersonalProject", null)
+                        .WithMany("ScheduledItems")
+                        .HasForeignKey("UserId", "ProjectId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("PersonalPlanner.Domain.Entities.ScheduleItem", null)
                         .WithMany()
@@ -1399,6 +2193,34 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.ScheduleTask", b =>
+                {
+                    b.HasOne("PersonalPlanner.Domain.Entities.ProjectTask", "Task")
+                        .WithMany("Assignments")
+                        .HasForeignKey("ProjectId", "ProjectTaskId")
+                        .HasPrincipalKey("ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("PersonalPlanner.Domain.Entities.PersonalProject", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "ProjectId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("PersonalPlanner.Domain.Entities.ScheduleItem", "Schedule")
+                        .WithMany("Assignments")
+                        .HasForeignKey("UserId", "ScheduleItemId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Schedule");
+
+                    b.Navigation("Task");
                 });
 
             modelBuilder.Entity("PersonalPlanner.Domain.Entities.ScheduleTemplate", b =>
@@ -1445,6 +2267,48 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.TimeBudget", b =>
+                {
+                    b.HasOne("PersonalPlanner.Domain.Entities.PersonalProject", null)
+                        .WithOne("Budget")
+                        .HasForeignKey("PersonalPlanner.Domain.Entities.TimeBudget", "ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.TimeBudgetOverride", b =>
+                {
+                    b.HasOne("PersonalPlanner.Domain.Entities.TimeBudget", null)
+                        .WithMany("Overrides")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.WeeklyRoutine", b =>
+                {
+                    b.HasOne("PersonalPlanner.Infrastructure.Identity.PlannerUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PersonalPlanner.Domain.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("UserId", "CategoryId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("PersonalPlanner.Domain.Entities.PersonalProject", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "ProjectId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("PersonalPlanner.Domain.Entities.ChecklistItem", b =>
                 {
                     b.Navigation("Children");
@@ -1460,10 +2324,34 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
                     b.Navigation("Links");
 
                     b.Navigation("Milestones");
+
+                    b.Navigation("ProjectLinks");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.PersonalProject", b =>
+                {
+                    b.Navigation("Budget");
+
+                    b.Navigation("Goals");
+
+                    b.Navigation("Milestones");
+
+                    b.Navigation("ScheduledItems");
+
+                    b.Navigation("Tasks");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.ProjectTask", b =>
+                {
+                    b.Navigation("Assignments");
+
+                    b.Navigation("Checklist");
                 });
 
             modelBuilder.Entity("PersonalPlanner.Domain.Entities.ScheduleItem", b =>
                 {
+                    b.Navigation("Assignments");
+
                     b.Navigation("Checklist");
 
                     b.Navigation("Resources");
@@ -1474,6 +2362,16 @@ namespace PersonalPlanner.Infrastructure.Data.Migrations
             modelBuilder.Entity("PersonalPlanner.Domain.Entities.ScheduleTemplate", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.TimeBudget", b =>
+                {
+                    b.Navigation("Overrides");
+                });
+
+            modelBuilder.Entity("PersonalPlanner.Domain.Entities.WeeklyRoutine", b =>
+                {
+                    b.Navigation("Exceptions");
                 });
 #pragma warning restore 612, 618
         }

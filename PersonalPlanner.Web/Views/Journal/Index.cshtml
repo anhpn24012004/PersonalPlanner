@@ -1,40 +1,69 @@
 @model ReviewInput
 @{
     ViewData["Title"] = "Nhật ký học tập";
-    var subjects = (IReadOnlyList<Category>)ViewBag.Subjects;
+    var categories = (IReadOnlyList<Category>)ViewBag.RatingCategories;
+    var otherCategories = (IReadOnlyList<Category>)ViewBag.OtherCategories;
+    var activities = (ILookup<int, string>)ViewBag.JournalActivities;
     var history = (IReadOnlyList<DailyReview>)ViewBag.History;
     var day = Model.Day?.ToString("yyyy-MM-dd");
 }
-<div class="page-heading"><div><h1>Nhật ký học tập</h1><p>Ghi lại điều đã học và nội dung cần ôn.</p></div>
+<div class="page-heading"><div><h1>Nhật ký học tập</h1><p>Ghi lại việc học, công việc và những điều cần xem lại trong ngày.</p></div>
     <form method="get" class="filter-bar"><input type="date" class="form-control" name="date" value="@day" aria-label="Ngày nhật ký" data-auto-submit /></form>
 </div>
 <div class="detail-grid">
     <form method="post" asp-action="Save" class="card panel form-stack">
-        <h2>Đánh giá ngày @Model.Day?.ToString("dd/MM/yyyy")</h2><div asp-validation-summary="All" class="validation-summary"></div>
+        <h2>Đánh giá ngày @Model.Day?.ToString("dd/MM/yyyy")</h2><div asp-validation-summary="ModelOnly" class="validation-summary"></div>
         <input asp-for="Day" type="hidden" />
-        <div class="form-grid" data-rating-group>
-            @foreach (var subject in subjects)
+        <section data-journal-ratings>
+            <h3>Đánh giá theo môn học và công việc</h3>
+            <p class="text-muted" data-rating-empty hidden="@(categories.Count > 0)">Ngày này chưa có môn học hoặc công việc để đánh giá. Bạn vẫn có thể viết nhật ký.</p>
+            <div data-rating-group>
+            <div class="form-grid" data-journal-rating-list>
+            @foreach (var category in categories)
             {
-                var score = Model.Scores.GetValueOrDefault(subject.Id, 5);
-                <div class="rating"><label for="score-@subject.Id">@subject.Name</label>
-                    <input id="score-@subject.Id" type="range" min="0" max="10" class="form-range" data-rating name="Scores[@subject.Id]" value="@score" /><output>@score</output>
+                var score = Model.Scores.GetValueOrDefault(category.Id, 5);
+                <div>
+                    <div class="rating"><label for="score-@category.Id">@category.Name</label>
+                        <input id="score-@category.Id" type="range" min="0" max="10" class="form-range" data-rating name="Scores[@category.Id]" value="@score" /><output>@score</output>
+                    </div>
+                    @if (activities.Contains(category.Id))
+                    {
+                        <p class="small text-muted mb-2">@string.Join(" · ", activities[category.Id].Distinct().Take(3))</p>
+                    }
                 </div>
             }
-            <p class="text-muted">Điểm môn học trung bình: <strong data-rating-average>—</strong></p>
-        </div>
+            </div>
+            <p class="text-muted" data-rating-summary hidden="@(categories.Count == 0)">Điểm trung bình <strong data-rating-average>—</strong></p>
+            </div>
+            @if (otherCategories.Count > 0)
+            {
+                <details class="mb-2">
+                    <summary>Thêm mục đánh giá từ danh mục của bạn</summary>
+                    <div class="d-flex align-items-end flex-wrap gap-2 mt-2">
+                        <label>Danh mục<select class="form-select" data-journal-category>
+                            @foreach (var category in otherCategories) { <option value="@category.Id">@category.Name</option> }
+                        </select></label>
+                        <button class="btn btn-outline-secondary" type="button" data-journal-add>Thêm mục</button>
+                    </div>
+                </details>
+                <template data-journal-rating-template><div class="rating">
+                    <label></label><input type="range" min="0" max="10" value="5" class="form-range" data-rating /><output>5</output>
+                </div></template>
+            }
+        </section>
         <div class="form-grid">
             <div class="rating"><label asp-for="Focus">Tập trung</label><input asp-for="Focus" type="range" min="0" max="10" class="form-range" data-rating /><output>@Model.Focus</output></div>
             <div class="rating"><label asp-for="Energy">Năng lượng</label><input asp-for="Energy" type="range" min="0" max="10" class="form-range" data-rating /><output>@Model.Energy</output></div>
-            <div class="rating"><label asp-for="Understanding">Hiểu bài</label><input asp-for="Understanding" type="range" min="0" max="10" class="form-range" data-rating /><output>@Model.Understanding</output></div>
+            <div class="rating"><label asp-for="Understanding">Mức độ nắm rõ</label><input asp-for="Understanding" type="range" min="0" max="10" class="form-range" data-rating /><output>@Model.Understanding</output></div>
             <div class="rating"><label asp-for="Satisfaction">Hài lòng</label><input asp-for="Satisfaction" type="range" min="0" max="10" class="form-range" data-rating /><output>@Model.Satisfaction</output></div>
         </div>
-        <label asp-for="Learned">Hôm nay đã học được gì?</label><textarea asp-for="Learned" class="form-control" rows="2" maxlength="4000"></textarea>
-        <label asp-for="Unclear">Kiến thức nào chưa hiểu?</label><textarea asp-for="Unclear" class="form-control" rows="2" maxlength="4000"></textarea>
-        <label asp-for="Mistakes">Những lỗi sai khi viết code?</label><textarea asp-for="Mistakes" class="form-control" rows="2" maxlength="4000"></textarea>
-        <label asp-for="Vocabulary">Những từ tiếng Anh chưa nhớ?</label><textarea asp-for="Vocabulary" class="form-control" rows="2" maxlength="4000"></textarea>
+        <label asp-for="Learned">Hôm nay bạn đã học hoặc hoàn thành việc gì?</label><textarea asp-for="Learned" class="form-control" rows="2" maxlength="4000"></textarea>
+        <label asp-for="Unclear">Bạn còn vướng ở phần nào?</label><textarea asp-for="Unclear" class="form-control" rows="2" maxlength="4000"></textarea>
+        <label asp-for="Mistakes">Có lỗi hoặc bài học nào cần ghi lại?</label><textarea asp-for="Mistakes" class="form-control" rows="2" maxlength="4000"></textarea>
+        <label asp-for="Vocabulary">Thuật ngữ hoặc ghi chú cần nhớ</label><textarea asp-for="Vocabulary" class="form-control" rows="2" maxlength="4000"></textarea>
         <label asp-for="Distractions">Điều gì gây mất tập trung?</label><textarea asp-for="Distractions" class="form-control" rows="2" maxlength="4000"></textarea>
         <label asp-for="Improvements">Ngày mai cần cải thiện gì?</label><textarea asp-for="Improvements" class="form-control" rows="2" maxlength="4000"></textarea>
-        <label asp-for="ToReview">Nội dung nào cần ôn lại?</label><textarea asp-for="ToReview" class="form-control" rows="2" maxlength="4000"></textarea>
+        <label asp-for="ToReview">Nội dung nào cần xem lại?</label><textarea asp-for="ToReview" class="form-control" rows="2" maxlength="4000"></textarea>
         <div class="toolbar"><button class="btn btn-primary">Lưu nhật ký</button>
             @if (history.Any(x => DateOnly.FromDateTime(x.Day) == Model.Day)) { <a asp-action="Export" asp-route-date="@day" asp-route-format="md">Markdown</a><a asp-action="Export" asp-route-date="@day" asp-route-format="txt">TXT</a> }
         </div>

@@ -1,0 +1,79 @@
+@model DashboardPlanning
+@{
+    var today = Model.Budgets.Select(b => b.Days.Single(d => d.Day == Model.Day)).ToArray();
+    var days = Model.Budgets.SelectMany(b => b.Days).GroupBy(d => d.Day).OrderBy(g => g.Key)
+        .Select(g => new { Day = g.Key, Planned = g.Sum(d => d.Planned), Actual = g.Sum(d => d.Actual) }).ToArray();
+    var scale = Math.Max(1, days.Select(d => Math.Max(d.Actual,d.Planned)).DefaultIfEmpty().Max());
+}
+@if (Model.InviteSetup)
+{
+    <section class="card panel">
+        <div class="panel-head"><div><h2>Thiết lập kế hoạch cá nhân</h2><p>Đặt mục tiêu, quỹ thời gian và lịch cố định để trợ lý lên lịch theo thói quen của bạn.</p></div>
+        <a class="btn btn-outline-secondary" asp-controller="Onboarding" asp-action="Index">@(Model.ResumeSetup ? "Tiếp tục thiết lập" : "Bắt đầu thiết lập")</a></div>
+    </section>
+}
+@if (Model.Projects.Count > 0 || Model.Budgets.Count > 0)
+{
+    <div class="dashboard-grid">
+        <section class="card panel">
+            <div class="panel-head"><h2>Quỹ thời gian</h2><a asp-controller="Projects" asp-action="Budget">Quản lý quỹ</a></div>
+            <div class="mini-stats flex-wrap">
+                <div><small>Tối thiểu hôm nay</small><strong>@today.Sum(d => d.Minimum) phút</strong></div>
+                <div><small>Thực tế hôm nay</small><strong>@today.Sum(d => d.Actual) phút</strong></div>
+                <div><small>Còn thiếu hôm nay</small><strong>@today.Sum(d => Math.Max(0, d.Minimum - d.Actual)) phút</strong></div>
+            </div>
+            <p class="muted small">Tuần này · @Model.Budgets.Sum(b => b.Actual) / @Model.Budgets.Sum(b => b.WeeklyTarget) phút · Còn thiếu @Model.Budgets.Sum(b => b.Remaining) phút</p>
+            @foreach (var budget in Model.Budgets.Take(6))
+            {
+                <div class="goal-line"><strong>@budget.Project.Name</strong><span>@budget.Actual / @budget.WeeklyTarget phút</span></div>
+                <progress class="planner-progress" value="@budget.Progress" max="100" aria-label="@budget.Project.Name"></progress>
+            }
+            @if (days.Length > 0)
+            {
+                <details class="mt-3">
+                    <summary>Phân bổ 7 ngày trong tuần</summary>
+                    @foreach (var entry in days)
+                    {
+                        <div class="goal-line"><strong>@entry.Day.ToString("dd/MM")</strong><span>@entry.Planned phút dự kiến · @entry.Actual phút thực tế</span></div>
+                        <progress class="planner-progress" max="@scale" value="@entry.Planned" aria-label="Dự kiến"></progress>
+                        <progress class="planner-progress" max="@scale" value="@entry.Actual" aria-label="Thực tế"></progress>
+                    }
+                </details>
+            }
+        </section>
+        <section class="card panel">
+            <div class="panel-head"><h2>Tiến độ và deadline</h2><a asp-controller="Projects" asp-action="Index">Dự án cá nhân</a></div>
+            @foreach (var project in Model.Projects.Take(6))
+            {
+                <div class="goal-line">
+                    <a asp-controller="Projects" asp-action="Details" asp-route-id="@project.Id"><strong>@project.Name</strong></a>
+                    <span>Hạn @project.Due.ToString("dd/MM/yyyy")</span>
+                </div>
+                <p class="muted small mb-1">@project.TasksDone / @project.Tasks nhiệm vụ · @project.MilestonesDone / @project.Milestones cột mốc</p>
+                @if (project.Milestones > 0)
+                {
+                    <progress class="planner-progress" value="@project.MilestonesDone" max="@project.Milestones" aria-label="Tiến độ cột mốc"></progress>
+                }
+            }
+        </section>
+    </div>
+}
+<div class="dashboard-grid">
+    <section class="card panel">
+        <div class="panel-head"><h2>Việc tồn đọng</h2><a asp-controller="Backlog" asp-action="Index">Xếp lịch bù</a></div>
+        @if (Model.Backlog.Count == 0) { <p class="muted mb-0">Không có công việc quá hạn cần xếp lại.</p> }
+        @foreach (var task in Model.Backlog)
+        {
+            <div class="goal-line"><a asp-controller="Schedule" asp-action="Details" asp-route-id="@task.Id">@task.Title</a><span>Còn @task.MissingMinutes phút</span></div>
+        }
+        @if (Model.CarryMinutes > 0) { <p class="muted mt-2 mb-0">@Model.CarryMinutes phút đã xếp lịch bù ngày đã chọn.</p> }
+    </section>
+    <section class="card panel">
+        <div class="panel-head"><h2>Gợi ý cho trợ lý lập kế hoạch</h2><a asp-controller="AiSchedule" asp-action="Index" asp-route-date="@Model.Day.ToString("yyyy-MM-dd")">Mở trợ lý AI</a></div>
+        @if (Model.Suggestions.Count == 0) { <p class="muted mb-0">Thêm môn học hoặc mục tiêu để nhận gợi ý theo tiến độ.</p> }
+        @foreach (var suggestion in Model.Suggestions)
+        {
+            <div class="goal-line"><strong>@suggestion.Label</strong><span>@suggestion.Detail</span></div>
+        }
+    </section>
+</div>

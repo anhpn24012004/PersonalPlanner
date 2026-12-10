@@ -32,6 +32,8 @@ public static class SafeMarkdown
 
 public static class DisplayNames
 {
+    public const string Due = "Đến giờ thực hiện";
+
     public static IReadOnlyDictionary<TaskState, string> Status { get; } = new Dictionary<TaskState, string>
     {
         [TaskState.Pending] = "Chưa bắt đầu", [TaskState.Active] = "Đang làm", [TaskState.Paused] = "Tạm dừng",

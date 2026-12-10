@@ -1,0 +1,22 @@
+@model ProjectInput
+@{ ViewData["Title"] = "Thiết lập dự án"; }
+<div class="page-heading"><h1>Thiết lập dự án</h1><a asp-action="Index" class="btn btn-outline-secondary">Về danh sách</a></div>
+<form method="post" asp-action="Edit" asp-route-id="@ViewBag.Id" class="card panel form-stack edit-form">
+    <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+    <label asp-for="Name">Tên dự án</label><input asp-for="Name" class="form-control" />
+    <label asp-for="CategoryId">Danh mục</label><select asp-for="CategoryId" class="form-select">
+        @foreach (Category category in ViewBag.Categories) { <option value="@category.Id">@category.Name</option> }
+    </select>
+    <div class="form-grid"><div><label asp-for="Start">Bắt đầu</label><input asp-for="Start" type="date" class="form-control" /></div>
+        <div><label asp-for="Due">Hạn hoàn thành</label><input asp-for="Due" type="date" class="form-control" /></div></div>
+    <div class="form-grid"><div><label asp-for="Priority">Ưu tiên</label><select asp-for="Priority" asp-items="Html.GetEnumSelectList<Priority>()" class="form-select"></select></div>
+        <div><label asp-for="Status">Trạng thái</label><select asp-for="Status" asp-items="Html.GetEnumSelectList<ProjectStatus>()" class="form-select"></select></div></div>
+    <label asp-for="Description">Mô tả</label><textarea asp-for="Description" class="form-control"></textarea>
+    <label asp-for="Level">Trình độ hiện tại</label><input asp-for="Level" class="form-control" />
+    <label asp-for="Outcome">Kết quả mong muốn</label><textarea asp-for="Outcome" class="form-control"></textarea>
+    <fieldset><legend>Mục tiêu liên kết</legend>
+        @foreach (Goal goal in ViewBag.Goals)
+        { <label class="check-label"><input type="checkbox" name="GoalIds" value="@goal.Id" checked="@Model.GoalIds.Contains(goal.Id)" /> @goal.Title</label> }
+    </fieldset>
+    <button class="btn btn-primary">Lưu dự án</button>
+</form>

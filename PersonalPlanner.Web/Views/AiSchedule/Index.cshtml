@@ -12,7 +12,7 @@
         <div class="panel-head"><div><h2>Yêu cầu của bạn</h2><p>Thêm các yêu cầu riêng nếu bạn cần.</p></div>
             <button type="button" data-sample-prompt class="btn btn-outline-secondary">Dùng prompt mẫu</button></div>
         <form asp-action="Generate" method="post" class="form-stack" data-ai-generate="/ai/generate-json">
-            <div asp-validation-summary="All" class="validation-summary"></div><div data-ai-error class="validation-summary" role="alert"></div>
+            <div asp-validation-summary="ModelOnly" class="validation-summary"></div><div data-ai-error class="validation-summary" role="alert"></div>
             <label asp-for="Input.Prompt">Bạn muốn sắp xếp ngày này thế nào?</label>
             <textarea asp-for="Input.Prompt" class="form-control" maxlength="6000" minlength="10" rows="7" data-prompt required placeholder="Ví dụ: chia 3 giờ IELTS thành 2 ca, có thời gian ăn trưa và nghỉ giữa ca."></textarea>
             <div class="form-grid"><div><label asp-for="Input.Date">Ngày lập lịch</label><input asp-for="Input.Date" type="date" class="form-control" required data-prompt-date /></div>

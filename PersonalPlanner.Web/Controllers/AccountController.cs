@@ -16,7 +16,7 @@ namespace PersonalPlanner.Web.Controllers;
 [Route("account")]
 public sealed class AccountController(Accounts accounts, SignInManager<PlannerUser> signIn,
     UserManager<PlannerUser> users, JwtSessions sessions, AccountMail mail,
-    Microsoft.Extensions.Options.IOptions<JwtOptions> options) : Controller
+    Microsoft.Extensions.Options.IOptions<JwtOptions> options, PersonalPlanner.Infrastructure.Services.Onboarding setup, LoginClient loginClient) : Controller
 {
     [AllowAnonymous, HttpGet("login")]
     public IActionResult Login(string? returnUrl) { ViewBag.ReturnUrl = returnUrl; return View(new LoginInput()); }
@@ -29,10 +29,10 @@ public sealed class AccountController(Accounts accounts, SignInManager<PlannerUs
         var user = await accounts.AuthenticateAsync(input);
         if (user is null)
         {
-            ModelState.AddModelError("", "Thông tin đăng nhập hoặc phiên không hợp lệ.");
+            ModelState.AddModelError(nameof(input.Password), "Thông tin đăng nhập hoặc phiên không hợp lệ.");
             return View(input);
         }
-        var token = await sessions.IssueAsync(user, input.RememberMe, ct);
+        var token = await sessions.IssueAsync(user, input.RememberMe, loginClient.Describe(HttpContext), ct);
         var jwt = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(token.AccessToken);
         var sid = jwt.Claims.Single(c => c.Type == "sid").Value;
         await signIn.SignInWithClaimsAsync(user, new Microsoft.AspNetCore.Authentication.AuthenticationProperties
@@ -41,7 +41,11 @@ public sealed class AccountController(Accounts accounts, SignInManager<PlannerUs
             ExpiresUtc = DateTimeOffset.UtcNow.AddHours(input.RememberMe ? options.Value.RememberExpirationDays * 24 : 12),
             AllowRefresh = !input.RememberMe
         }, [new Claim("sid", sid)]);
-        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl!) : RedirectToAction("Index", "Dashboard");
+        if (Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl!);
+        var onboarding = await setup.ReadAsync(user.Id, ct);
+        return !onboarding.Completed && !onboarding.Deferred &&
+            await setup.HasStartedAsync(user.Id, ct)
+            ? RedirectToAction("Index", "Onboarding") : RedirectToAction("Index", "Dashboard");
     }
 
     [AllowAnonymous, HttpGet("register")]

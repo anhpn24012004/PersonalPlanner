@@ -4,14 +4,60 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using PersonalPlanner.Application.Models;
+using PersonalPlanner.Domain.Entities;
 using PersonalPlanner.Infrastructure.Authentication;
+using PersonalPlanner.Infrastructure.Data;
 using PersonalPlanner.Infrastructure.Services;
 
 namespace PersonalPlanner.Tests.IntegrationTests;
 
 public sealed class ProductivityFlows(PlannerFactory factory) : IClassFixture<PlannerFactory>
 {
+    [Fact]
+    public async Task Scheduled_window_status_is_shown_and_filtered_without_starting_the_task()
+    {
+        await using var scheduleFactory = new PlannerFactory();
+        using var api = scheduleFactory.Client();
+        using var browser = scheduleFactory.Client(true);
+        var member = await Authenticate(api);
+        await SignIn(browser, member);
+        using var scope = scheduleFactory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PlannerDb>();
+        var owner = await db.Users.Where(x => x.UserName == member.Username).Select(x => x.Id).SingleAsync();
+        var category = await db.Categories.FirstAsync(x => x.UserId == owner);
+        var now = DateTime.UtcNow;
+        ScheduleItem Task(string title, int from, int to, TaskState state = TaskState.Pending) => new()
+        {
+            UserId = owner, CategoryId = category.Id, Title = title,
+            StartsAt = now.AddMinutes(from), EndsAt = now.AddMinutes(to), State = state
+        };
+        var due = Task("Ôn từ vựng", -30, 60);
+        db.ScheduleItems.AddRange(due, Task("Nghỉ giữa ca", 60, 75), Task("Làm bài cũ", -90, -60),
+            Task("Ghi chép đã xong", -120, -100, TaskState.Completed),
+            Task("Đang đọc sách", -10, 15, TaskState.Active), Task("Bài đang tạm dừng", -10, 15, TaskState.Paused));
+        await db.SaveChangesAsync();
+        var html = WebUtility.HtmlDecode(await browser.GetStringAsync("/schedule?allDates=true"));
+        Assert.Contains("class=\"status-pill due\">Đến giờ thực hiện", html);
+        Assert.Contains("class=\"status-pill overdue\">Quá hạn", html);
+        Assert.Contains("class=\"status-pill pending\">Chưa bắt đầu", html);
+        Assert.Contains("class=\"status-pill active\">Đang làm", html);
+        Assert.Contains("class=\"status-pill paused\">Tạm dừng", html);
+        Assert.Contains("class=\"status-pill completed\">Hoàn thành", html);
+
+        var dueOnly = WebUtility.HtmlDecode(await browser.GetStringAsync("/schedule?allDates=true&status=Due"));
+        Assert.Contains("Ôn từ vựng", dueOnly);
+        Assert.DoesNotContain("Đang đọc sách", dueOnly);
+        Assert.DoesNotContain("Nghỉ giữa ca", dueOnly);
+        Assert.DoesNotContain("Làm bài cũ", dueOnly);
+        var pendingOnly = WebUtility.HtmlDecode(await browser.GetStringAsync("/schedule?allDates=true&status=Pending"));
+        Assert.Contains("Nghỉ giữa ca", pendingOnly);
+        Assert.DoesNotContain("Ôn từ vựng", pendingOnly);
+        Assert.Equal(TaskState.Pending, await db.ScheduleItems.Where(x => x.Id == due.Id).Select(x => x.State).SingleAsync());
+    }
+
     [Fact]
     public async Task Schedule_form_accepts_only_categories_owned_by_the_user()
     {
@@ -82,6 +128,108 @@ public sealed class ProductivityFlows(PlannerFactory factory) : IClassFixture<Pl
         var history = await owner.GetFromJsonAsync<FocusSnapshot[]>("/api/focus/history");
         Assert.Single(history!);
         Assert.NotNull(history![0].EndedAt);
+        Assert.Null(history[0].ScheduleItemId);
+        Assert.Null(history[0].ScheduleTitle);
+        Assert.Empty((await stranger.GetFromJsonAsync<FocusSnapshot[]>("/api/focus/history"))!);
+    }
+
+    [Fact]
+    public async Task Focus_selector_and_api_only_allow_current_items_and_credit_ends_with_the_slot()
+    {
+        using var api = factory.Client();
+        using var browser = factory.Client(true);
+        var member = await Authenticate(api);
+        await SignIn(browser, member);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PlannerDb>();
+        var owner = await db.Users.Where(x => x.UserName == member.Username).Select(x => x.Id).SingleAsync();
+        var category = await db.Categories.Where(x => x.UserId == owner).Select(x => x.Id).FirstAsync();
+        var now = DateTime.UtcNow;
+        ScheduleItem Task(string title, int from, int to, TaskState state = TaskState.Pending) => new()
+        {
+            UserId = owner, CategoryId = category, Title = title, State = state,
+            StartsAt = now.AddMinutes(from), EndsAt = now.AddMinutes(to)
+        };
+        var current = Task("Ca hiện tại của Focus", -30, 60);
+        var past = Task("Ca đã qua của Focus", -90, -30);
+        var future = Task("Ca tương lai của Focus", 60, 90);
+        var skipped = Task("Ca đã bỏ qua của Focus", -30, 30, TaskState.Skipped);
+        var completed = Task("Ca đã hoàn thành của Focus", -30, 30, TaskState.Completed);
+        db.ScheduleItems.AddRange(current, past, future, skipped, completed);
+        await db.SaveChangesAsync();
+
+        var html = WebUtility.HtmlDecode(await browser.GetStringAsync("/focus"));
+        Assert.Contains(current.Title, html);
+        Assert.Contains("Phiên độc lập", html);
+        Assert.Equal(current.Id, Assert.Single((await browser.GetFromJsonAsync<FocusOptions>("/focus/available"))!.Items).Id);
+        foreach (var item in new[] { past, future, skipped, completed })
+        {
+            Assert.DoesNotContain(item.Title, html);
+            using var rejected = await api.PostAsJsonAsync("/api/focus/start", new FocusInput("Pomodoro", null, null, item.Id));
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        }
+        using var invalid = await browser.PostAsync("/focus/start", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["mode"] = "Pomodoro", ["scheduleItemId"] = future.Id.ToString(), ["__RequestVerificationToken"] = await Token(browser, "/focus")
+        }));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var errors = await invalid.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(errors.GetProperty("errors").EnumerateObject().Any(x =>
+            x.Name.Equals("scheduleItemId", StringComparison.OrdinalIgnoreCase)), errors.GetRawText());
+
+        using var selected = new MultipartFormDataContent
+        {
+            { new StringContent("Custom"), "mode" },
+            { new StringContent("80"), "minutes" },
+            { new StringContent("20"), "breakMinutes" },
+            { new StringContent(current.Id.ToString()), "scheduleItemId" },
+            { new StringContent(await Token(browser, "/focus")), "__RequestVerificationToken" }
+        };
+        using var started = await browser.PostAsync("/focus/start", selected);
+        Assert.Equal(HttpStatusCode.OK, started.StatusCode);
+        var session = (await started.Content.ReadFromJsonAsync<FocusSnapshot>())!;
+        Assert.Equal(current.Id, session.ScheduleItemId);
+        Assert.Equal(current.Title, session.ScheduleTitle);
+        Assert.Equal(4800, session.TargetSeconds);
+        Assert.Equal(1200, session.BreakSeconds);
+        Assert.NotNull(session.ScheduleEndsAt);
+        var restored = (await browser.GetFromJsonAsync<FocusSnapshot>("/focus/current"))!;
+        Assert.Equal(session.Id, restored.Id);
+        Assert.Equal(current.Title, restored.ScheduleTitle);
+        Assert.Equal(current.Id, restored.ScheduleItemId);
+        var start = await db.FocusSessions.Where(x => x.Id == session.Id).Select(x => x.StartedAt).SingleAsync();
+        db.FocusSessions.Add(new FocusSession
+        {
+            UserId = owner, ScheduleItemId = current.Id, Mode = "Pomodoro", TargetSeconds = 1500, BreakSeconds = 300,
+            StartedAt = start.AddMinutes(-10), EndedAt = start.AddMinutes(-8), ActiveSeconds = 95
+        });
+        await db.SaveChangesAsync();
+        await db.ScheduleItems.Where(x => x.Id == current.Id).ExecuteUpdateAsync(x => x.SetProperty(y => y.EndsAt, start.AddMinutes(2)));
+        var afterEnd = new Productivity(db, new FixedFocusClock(new DateTimeOffset(start.AddMinutes(15), TimeSpan.Zero)));
+        var stopped = await afterEnd.FocusActionAsync(owner, session.Id, "stop", CancellationToken.None);
+        Assert.Equal(120, stopped.ActiveSeconds);
+        Assert.Equal(current.Title, stopped.ScheduleTitle);
+        Assert.Equal(stopped, await afterEnd.FocusActionAsync(owner, session.Id, "stop", CancellationToken.None));
+        var totals = await db.ScheduleItems.Where(x => x.Id == current.Id).Select(x => new { x.FocusMinutes, x.ActualMinutes }).SingleAsync();
+        Assert.Equal(3, totals.FocusMinutes);
+        Assert.Equal(3, totals.ActualMinutes);
+
+        var history = WebUtility.HtmlDecode(await browser.GetStringAsync("/focus/history"));
+        Assert.Contains($"data-focus-session=\"{session.Id}\"", history);
+        Assert.Contains($"href=\"/schedule/details/{current.Id}\">{current.Title}", history);
+        Assert.Contains("2 phút tập trung", history);
+        Assert.Contains("Mục tiêu 80 phút", history);
+        Assert.Contains("Nghỉ dự kiến 20 phút", history);
+        Assert.Contains("Lưu lúc", history);
+        var details = WebUtility.HtmlDecode(await browser.GetStringAsync($"/schedule/details/{current.Id}?panel=true"));
+        Assert.Contains("3 phút thực tế", details);
+        Assert.Contains("Tổng thời gian tập trung · 3 phút 35 giây", details);
+        Assert.Contains($"data-focus-session=\"{session.Id}\"", details);
+    }
+
+    private sealed class FixedFocusClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 
     [Fact]
@@ -119,14 +267,71 @@ public sealed class ProductivityFlows(PlannerFactory factory) : IClassFixture<Pl
         Assert.Equal(HttpStatusCode.Redirect, invalid.StatusCode);
         var after = await view.GetStringAsync($"/schedule/details/{id}");
         Assert.Single(Regex.Matches(after, "href=\"/study/attachments/[0-9]+\"").Cast<Match>());
+        Assert.Contains("capture=\"environment\"", after);
+        Assert.Matches("<input[^>]+multiple[^>]+data-attachment-source=\"gallery\"", after);
+        Assert.Matches("<input[^>]+multiple[^>]+data-attachment-source=\"file\"", after);
+        var panel = await view.GetStringAsync($"/schedule/details/{id}?panel=true");
+        Assert.Matches("<input[^>]+multiple[^>]+data-attachment-source=\"gallery\"", panel);
+        Assert.Matches("<input[^>]+multiple[^>]+data-attachment-source=\"file\"", panel);
+
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==");
+        using var mixed = await UploadBatch(view, id, token, json: true,
+            ("anh.png", new ByteArrayContent(png)),
+            ("anh-khac.png", new ByteArrayContent(png)),
+            ("notes-large.txt", new StringContent(new string('a', 1_300_000))),
+            ("outline-large.md", new StringContent(new string('b', 1_300_000))));
+        Assert.Equal(HttpStatusCode.NoContent, mixed.StatusCode);
+        var details = await view.GetStringAsync($"/schedule/details/{id}");
+        Assert.Contains("anh-khac.png", details);
+        Assert.Contains("notes-large.txt", details);
+        Assert.Contains("outline-large.md", details);
+        var imageUrl = WebUtility.HtmlDecode(Regex.Match(details, "href=\"(/study/attachments/[0-9]+[?]view=True)\"",
+            RegexOptions.IgnoreCase).Groups[1].Value);
+        Assert.NotEmpty(imageUrl);
+        using var inlinePhoto = await view.GetAsync(imageUrl);
+        Assert.Equal(HttpStatusCode.OK, inlinePhoto.StatusCode);
+        Assert.Equal("image/png", inlinePhoto.Content.Headers.ContentType?.MediaType);
+        Assert.Null(inlinePhoto.Content.Headers.ContentDisposition);
+        Assert.Equal(png, await inlinePhoto.Content.ReadAsByteArrayAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await otherView.GetAsync(imageUrl)).StatusCode);
+
+        using var fake = await UploadBatch(view, id, token, json: true,
+            ("valid-first.txt", new StringContent("Valid text.")),
+            ("anh.jpg", new StringContent("Invalid image.")));
+        Assert.Equal(HttpStatusCode.BadRequest, fake.StatusCode);
+        Assert.DoesNotContain("valid-first.txt", await view.GetStringAsync($"/schedule/details/{id}"));
+
+        using var fill = await UploadBatch(view, id, token, json: false,
+            Enumerable.Range(1, 4).Select(i => ($"extra-{i}.txt", (HttpContent)new StringContent("Ghi chú"))).ToArray());
+        Assert.Equal(HttpStatusCode.Redirect, fill.StatusCode);
+        using var overCapacity = await UploadBatch(view, id, token, json: true,
+            ("over-a.txt", new StringContent("A")), ("over-b.txt", new StringContent("B")));
+        Assert.Equal(HttpStatusCode.BadRequest, overCapacity.StatusCode);
+        Assert.Contains("chỉ còn chỗ cho 1 tệp", (await overCapacity.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString());
+        using var lastSlot = await Upload(view, id, token, "last.txt", "Ghi chú cuối");
+        Assert.Equal(HttpStatusCode.Redirect, lastSlot.StatusCode);
+        var full = await view.GetStringAsync($"/schedule/details/{id}");
+        Assert.Contains("last.txt", full);
+        Assert.DoesNotContain("over-a.txt", full);
+        Assert.DoesNotContain("over-b.txt", full);
+        Assert.DoesNotContain("data-attachment-form", full);
     }
 
-    private static async Task<HttpResponseMessage> Upload(HttpClient client, int id, string token, string name, string text)
+    private static Task<HttpResponseMessage> Upload(HttpClient client, int id, string token, string name, string text) =>
+        UploadBatch(client, id, token, json: false, (name, new StringContent(text, Encoding.UTF8)));
+
+    private static async Task<HttpResponseMessage> UploadBatch(HttpClient client, int id, string token, bool json,
+        params (string Name, HttpContent Content)[] files)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/study/attachments/{id}");
-        request.Headers.Add("X-CSRF-TOKEN", token);
         using var form = new MultipartFormDataContent();
-        form.Add(new StringContent(text, Encoding.UTF8), "file", name);
+        if (json)
+        {
+            request.Headers.Add("X-CSRF-TOKEN", token);
+            request.Headers.Accept.ParseAdd("application/json");
+        }
+        else form.Add(new StringContent(token), "__RequestVerificationToken");
+        foreach (var file in files) form.Add(file.Content, "file", file.Name);
         request.Content = form;
         return await client.SendAsync(request);
     }

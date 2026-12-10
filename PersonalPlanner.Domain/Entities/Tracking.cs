@@ -33,12 +33,22 @@ public sealed class Goal
     public int Target { get; set; } = 1;
     public List<GoalMilestone> Milestones { get; set; } = [];
     public List<GoalScheduleItem> Links { get; set; } = [];
+    public List<GoalProject> ProjectLinks { get; set; } = [];
+
+    private IEnumerable<ScheduleItem> CountableItems => Links.Select(x => x.Item).Concat(
+        ProjectLinks.Where(x => x.Project != null).SelectMany(x => x.Project.ScheduledItems))
+        .OfType<ScheduleItem>().Where(x => !x.IsDeleted).DistinctBy(x => x.Id);
 
     public int Actual => Metric switch
     {
-        GoalMetric.Milestones => Milestones.Count(x => x.IsDone),
-        GoalMetric.CompletedTasks => Links.Count(x => x.Item?.State == TaskState.Completed),
-        _ => Links.Sum(x => x.Item?.ActualMinutes ?? 0)
+        GoalMetric.Milestones => Milestones.Count(x => x.IsDone) +
+            ProjectLinks.Where(x => x.Project != null).SelectMany(x => x.Project.Milestones).DistinctBy(x => x.Id).Count(x => x.Completed),
+        GoalMetric.CompletedTasks => ProjectLinks.Where(x => x.Project != null).SelectMany(x => x.Project.Tasks)
+            .Concat(Links.Select(x => x.Item).OfType<ScheduleItem>().Where(x => !x.IsDeleted)
+                .SelectMany(x => x.Assignments).Select(x => x.Task).OfType<ProjectTask>())
+            .DistinctBy(x => x.Id).Count(x => x.Completed)
+            + CountableItems.Count(x => x.State == TaskState.Completed && x.ProjectTaskId == null && x.Assignments.Count == 0),
+        _ => CountableItems.Sum(x => x.ActualMinutes)
     };
     public int Progress => (int)Math.Clamp(100.0 * Actual / Math.Max(Target, 1), 0, 100);
 }

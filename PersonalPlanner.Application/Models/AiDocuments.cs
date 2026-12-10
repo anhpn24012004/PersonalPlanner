@@ -30,8 +30,11 @@ public sealed class GenerateInput
     public bool IncludeExisting { get; set; }
 }
 
-public sealed record AiProviderRequest(GenerateInput Input, string TimeZone, string Context, AiItem? Anchor = null);
-public sealed record AiProviderResult(string Json, int? InputTokens = null, int? OutputTokens = null);
+public sealed record AiProjectDay(int Minutes, string Category, CategoryKind Kind);
+public sealed record AiProviderRequest(GenerateInput Input, string TimeZone, string Context, AiItem? Anchor = null,
+    AiProjectDay? ProjectDay = null, string? ModelOverride = null, int? TokenLimit = null);
+public sealed record AiProviderResult(string Json, int? InputTokens = null, int? OutputTokens = null,
+    string? Provider = null, string? Model = null);
 public interface IAiProvider
 {
     string Name { get; }

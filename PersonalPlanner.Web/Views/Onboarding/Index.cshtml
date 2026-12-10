@@ -1,0 +1,75 @@
+@using PersonalPlanner.Infrastructure.Services
+@model SetupPage
+@{
+    ViewData["Title"] = "Thiết lập cá nhân";
+    string[] steps = ["Mục tiêu lớn", "Danh mục và dự án", "Quỹ thời gian", "Lịch cố định", "Lộ trình và nhiệm vụ", "Xem trước và xác nhận"];
+    var a = Model.Answers;
+}
+<div class="page-heading"><div><h1>Thiết lập cá nhân</h1><p>Bước @Model.Step / 6 · @steps[Model.Step - 1]</p></div></div>
+<section class="card panel form-stack edit-form">
+<progress class="planner-progress" value="@Model.Step" max="6" aria-label="Tiến độ thiết lập"></progress>
+<form asp-action="Change" method="post" class="form-stack" validation-scope="setup-step">
+    <input type="hidden" name="revision" value="@Model.Revision" />
+    @switch (Model.Step)
+    {
+        case 1:
+            <h2>Bạn muốn đạt mục tiêu nào?</h2>
+            <label>Mục tiêu ưu tiên<input name="Goal" class="form-control" maxlength="140" value="@a.Goal" required /></label>
+            <label>Mục tiêu bổ sung, mỗi dòng một mục<textarea name="AdditionalGoals" class="form-control">@a.AdditionalGoals</textarea></label>
+            <label>Hạn mục tiêu<input name="Deadline" type="date" class="form-control" value="@a.Deadline?.ToString("yyyy-MM-dd")" required /></label>
+            <label>Trình độ và tiến độ hiện tại<input name="Level" class="form-control" maxlength="140" value="@a.Level" /></label>
+            <label>Kết quả cần đạt<textarea name="Outcome" class="form-control" maxlength="600">@a.Outcome</textarea></label>
+            <label>Mức ưu tiên<select name="Priority" class="form-select">
+                @foreach (var value in Enum.GetValues<Priority>()) { <option selected="@(a.Priority == value)">@value</option> }
+            </select></label>
+            break;
+        case 2:
+            <h2>Bạn sẽ thực hiện mục tiêu qua dự án nào?</h2>
+            <label>Dự án ưu tiên<input name="Project" class="form-control" maxlength="140" value="@(a.Project ?? a.Goal)" required /></label>
+            <label>Dự án bổ sung, mỗi dòng một dự án<textarea name="AdditionalProjects" class="form-control">@a.AdditionalProjects</textarea></label>
+            <label>Danh mục dùng để phân loại<input name="Category" class="form-control" maxlength="80" value="@a.Category" required /></label>
+            <label>Nhóm danh mục<select name="CategoryKind" class="form-select">
+            @foreach(var kind in Enum.GetValues<CategoryKind>()) { <option selected="@(a.CategoryKind == kind)">@kind</option> }
+            </select></label>
+            break;
+        case 3:
+            <h2>Bạn muốn đầu tư bao nhiêu thời gian?</h2>
+            <partial name="_Hours" model="a" />
+            break;
+        case 4:
+            <h2>Bạn có lịch cố định nào trong tuần?</h2>
+            <label>Tên lịch cố định, có thể bỏ trống<input name="Routine" maxlength="180" class="form-control" value="@a.Routine" /></label>
+            <div class="form-grid"><label>Bắt đầu<input name="Begins" type="time" class="form-control" value="@a.Begins?.ToString("HH:mm")" /></label>
+                <label>Kết thúc<input name="Ends" type="time" class="form-control" value="@a.Ends?.ToString("HH:mm")" /></label></div>
+            <fieldset><legend>Ngày áp dụng</legend><div class="toolbar">@foreach(var day in PlanningWeek.Days)
+            { <label class="check-label"><input name="Days" type="checkbox" value="@day.Day" checked="@a.Days.Contains(day.Day)" /> @day.Label</label> }</div></fieldset>
+            break;
+        case 5:
+            <h2>Lộ trình đầu tiên gồm những gì?</h2>
+            <label>Cột mốc<input name="Milestone" maxlength="180" class="form-control" value="@a.Milestone" /></label>
+            <label>Nhiệm vụ theo thứ tự, mỗi dòng một mục<textarea name="Tasks" class="form-control" rows="6">@a.Tasks</textarea></label>
+            break;
+        case 6:
+            <h2>Xem lại trước khi tạo dữ liệu</h2>
+            <dl><dt>Mục tiêu</dt><dd>@a.Goal · @a.Deadline?.ToString("dd/MM/yyyy")<br />@a.AdditionalGoals</dd>
+                <dt>Dự án · Danh mục</dt><dd>@a.Project · @a.Category<br />@a.AdditionalProjects</dd>
+                <dt>Quỹ thời gian</dt><dd>@a.Daily phút/ngày · @a.WeeklyHours giờ/tuần</dd>
+                <dt>Lịch cố định</dt><dd>@a.Routine @a.Begins?.ToString("HH:mm") @a.Ends?.ToString("HH:mm")</dd>
+                <dt>Cột mốc và nhiệm vụ</dt><dd>@a.Milestone<ul>@foreach(var task in (a.Tasks ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries)) { <li>@task</li> }</ul></dd></dl>
+            break;
+    }
+    <div class="toolbar">
+    @if (Model.Step > 1) { <button name="operation" value="back" formnovalidate class="btn btn-outline-secondary">Quay lại</button> }
+    @if (Model.Step < 6) { <button name="operation" value="next" class="btn btn-primary">Tiếp tục</button> }
+    else { <button name="operation" value="confirm" class="btn btn-primary">Xác nhận thiết lập</button> }
+    <button name="operation" value="later" formnovalidate class="btn btn-outline-secondary">Để sau</button>
+    </div>
+</form>
+@if (Model.Step is 2 or 5)
+{
+    <form method="post" asp-action="Suggest">
+        <input type="hidden" name="revision" value="@Model.Revision" />
+        <button class="btn btn-soft">@(Model.Step == 2 ? "Đề xuất danh mục và dự án bằng AI" : "Đề xuất lộ trình bằng AI")</button>
+    </form>
+}
+</section>

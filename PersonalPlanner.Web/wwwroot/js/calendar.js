@@ -10,6 +10,16 @@ if (host && window.FullCalendar) {
     const move = async info => {
         const start = info.event.start.toISOString();
         const end = (info.event.end || new Date(info.event.start.getTime() + 3600000)).toISOString();
+        const routine = info.event.extendedProps.routine;
+        if (routine) {
+            if (!await Planner.confirm("Đổi giờ riêng cho lần xuất hiện này?")) { info.revert(); return; }
+            try {
+                await Planner.fetch("/calendar/routine-move", { method: "POST",
+                    body: { id: routine, date: info.event.extendedProps.originalDay, start, end } });
+                calendar.refetchEvents();
+            } catch (error) { info.revert(); Planner.toast(error.message, true); }
+            return;
+        }
         const submit = accept => Planner.fetch("/calendar/move", { method: "POST", body: { id: info.event.id, start, end, accept } });
         try { await submit(false); }
         catch (error) {
@@ -59,6 +69,7 @@ if (host && window.FullCalendar) {
             if (!info.allDay) location.assign("/schedule/edit?" + new URLSearchParams({ start: stamp(info.start), end: stamp(info.end) }));
         },
         eventClick: info => {
+            if (info.event.extendedProps.routine) return;
             if (!info.event.url || info.jsEvent.ctrlKey || info.jsEvent.metaKey || info.jsEvent.shiftKey) return;
             info.jsEvent.preventDefault();
             void Planner.openTask(info.event.url);

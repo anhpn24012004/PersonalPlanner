@@ -75,7 +75,11 @@ public sealed class ProfileController(CurrentUser me, UserManager<PlannerUser> u
     {
         if (file is null || file.Length is < 33 or > 1_048_576 ||
             !Path.GetExtension(file.FileName).Equals(".png", StringComparison.OrdinalIgnoreCase))
-        { TempData["Error"] = "Chọn ảnh PNG tối đa 1 MB."; return RedirectToAction(nameof(Index)); }
+        {
+            ModelState.AddModelError("file", "Chọn ảnh PNG tối đa 1 MB.");
+            this.KeepFormErrors("avatar");
+            return RedirectToAction(nameof(Index));
+        }
         using var stream = new MemoryStream();
         await file.CopyToAsync(stream, ct);
         var bytes = stream.ToArray();
@@ -83,7 +87,11 @@ public sealed class ProfileController(CurrentUser me, UserManager<PlannerUser> u
         var height = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(20, 4));
         if (!bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ||
             !bytes.AsSpan(12, 4).SequenceEqual("IHDR"u8) || width is 0 or > 4096 || height is 0 or > 4096)
-        { TempData["Error"] = "Nội dung ảnh PNG không hợp lệ."; return RedirectToAction(nameof(Index)); }
+        {
+            ModelState.AddModelError("file", "Nội dung ảnh PNG không hợp lệ.");
+            this.KeepFormErrors("avatar");
+            return RedirectToAction(nameof(Index));
+        }
         var row = await me.GetAsync();
         row.Avatar = bytes;
         var updated = await users.UpdateAsync(row);
@@ -94,13 +102,29 @@ public sealed class ProfileController(CurrentUser me, UserManager<PlannerUser> u
     [HttpPost("password")]
     public async Task<IActionResult> Password(PasswordInput input, CancellationToken ct)
     {
-        if (!ModelState.IsValid) { TempData["Error"] = "Kiểm tra mật khẩu mới và xác nhận."; return RedirectToAction(nameof(Index)); }
+        if (!ModelState.IsValid)
+        {
+            this.KeepFormErrors("password");
+            return RedirectToAction(nameof(Index));
+        }
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockAsync("auth:" + me.Id, ct);
         var row = await me.GetAsync();
         var updated = await users.ChangePasswordAsync(row, input.Current, input.New);
         if (!updated.Succeeded)
-        { TempData["Error"] = "Mật khẩu cũ hoặc chính sách mật khẩu mới chưa phù hợp."; return RedirectToAction(nameof(Index)); }
+        {
+            foreach (var error in updated.Errors)
+            {
+                if (error.Code == "PasswordMismatch")
+                    ModelState.AddModelError(nameof(input.Current), "Mật khẩu hiện tại không đúng.");
+                else if (error.Code.StartsWith("Password", StringComparison.Ordinal))
+                    ModelState.AddModelError(nameof(input.New), "Mật khẩu mới cần ít nhất 8 ký tự, có chữ hoa, chữ thường và số.");
+                else
+                    ModelState.AddModelError("", "Chưa đổi được mật khẩu. Hãy thử lại.");
+            }
+            this.KeepFormErrors("password");
+            return RedirectToAction(nameof(Index));
+        }
         await sessions.RevokeAllInTransactionAsync(row.Id, ct);
         await tx.CommitAsync(ct);
         await signIn.SignOutAsync();
@@ -117,7 +141,11 @@ public sealed class ProfileController(CurrentUser me, UserManager<PlannerUser> u
         await db.LockAsync("ai:" + me.Id, ct);
         var row = await me.GetAsync();
         if (await users.IsInRoleAsync(row, "Admin") || string.IsNullOrWhiteSpace(password) || !await users.CheckPasswordAsync(row, password))
-        { TempData["Error"] = "Không thể xóa tài khoản. Kiểm tra mật khẩu và quyền."; return RedirectToAction(nameof(Index)); }
+        {
+            ModelState.AddModelError("password", "Không thể xóa tài khoản. Kiểm tra mật khẩu và quyền.");
+            this.KeepFormErrors("delete-account");
+            return RedirectToAction(nameof(Index));
+        }
         var owner = row.Id;
         await db.FocusSessions.Where(x => x.UserId == owner).ExecuteDeleteAsync(ct);
         await db.Goals.Where(x => x.UserId == owner).ExecuteDeleteAsync(ct);
@@ -127,9 +155,11 @@ public sealed class ProfileController(CurrentUser me, UserManager<PlannerUser> u
         await db.ChecklistItems.Where(x => items.Select(y => y.Id).Contains(x.ScheduleItemId) && x.ParentId != null).ExecuteDeleteAsync(ct);
         await items.ExecuteDeleteAsync(ct);
         await db.ScheduleTemplates.Where(x => x.UserId == owner).ExecuteDeleteAsync(ct);
-        await db.Categories.Where(x => x.UserId == owner).ExecuteDeleteAsync(ct);
         await db.AiHistory.Where(x => x.UserId == owner).ExecuteDeleteAsync(ct);
         await db.AiDrafts.Where(x => x.UserId == owner).ExecuteDeleteAsync(ct);
+        await db.WeeklyRoutines.Where(x => x.UserId == owner).ExecuteDeleteAsync(ct);
+        await db.Projects.Where(x => x.UserId == owner).ExecuteDeleteAsync(ct);
+        await db.Categories.Where(x => x.UserId == owner).ExecuteDeleteAsync(ct);
         await db.RefreshTokens.Where(x => x.UserId == owner).ExecuteDeleteAsync(ct);
         await db.AuditEvents.Where(x => x.UserId == owner).ExecuteDeleteAsync(ct);
         if (!(await users.DeleteAsync(row)).Succeeded) throw new PlannerException("Chưa xóa được tài khoản.", 409);

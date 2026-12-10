@@ -36,7 +36,7 @@ public sealed class GoalController(CurrentUser me, Productivity productivity, Pl
         if (ModelState.IsValid)
         {
             try { await productivity.SaveGoalAsync(me.Id, id, input, ct); TempData["Notice"] = "Đã lưu mục tiêu."; return RedirectToAction(nameof(Index)); }
-            catch (PlannerException e) when (e.Status != 404) { ModelState.AddModelError("", e.Message); }
+            catch (PlannerException e) when (e.Status != 404) { ModelState.AddError(e); }
         }
         return await Editor(id, input, ct);
     }

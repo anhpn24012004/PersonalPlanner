@@ -1,0 +1,59 @@
+
+@model PersonalPlanner.Infrastructure.AIProviders.AiRoutePolicy
+@using PersonalPlanner.Web.Areas.Admin.Controllers
+@{
+    ViewData["Title"] = "Cài đặt AI";
+    var rows = (AiSettingRow[])ViewBag.Rows;
+}
+<div class="page-heading"><div><h1>Cài đặt AI</h1><p>Chế độ ứng dụng · @ViewBag.RuntimeMode</p></div>
+    <a class="btn btn-outline-secondary" asp-area="Admin" asp-controller="Overview" asp-action="Index">Về quản trị</a>
+</div>
+<section class="card panel">
+    <h2>Thứ tự gọi nhà cung cấp</h2>
+    <form method="post" asp-action="Save" class="form-stack" validation-scope="ai-routing">
+        <div class="table-responsive"><table class="table">
+            <thead><tr><th>Nhà cung cấp</th><th>Ưu tiên</th><th>Model</th><th>Bật</th><th>Cấu hình khóa</th></tr></thead>
+            <tbody>
+                @for (var i = 0; i < rows.Length; i++)
+                {
+                    var row = rows[i];
+                    <tr>
+                        <th>@row.Rule.Provider<input type="hidden" name="names" value="@row.Rule.Provider" /></th>
+                        <td><input type="number" name="order" class="form-control" min="1" max="4" value="@(i + 1)" aria-label="Ưu tiên @row.Rule.Provider" required /></td>
+                        <td><input type="text" name="models" class="form-control" value="@row.Rule.Model" maxlength="180" aria-label="Model @row.Rule.Provider" /></td>
+                        <td><input type="checkbox" name="enabled" value="@row.Rule.Provider" checked="@row.Rule.Enabled" aria-label="Bật @row.Rule.Provider" /></td>
+                        <td>@(row.Configured ? "Đã cấu hình" : "Thiếu khóa") @(row.Paid ? "· Trả phí" : "")</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+        <label class="check-label"><input type="checkbox" name="allowPaid" value="true" checked="@Model.AllowPaid" />Cho phép gọi nhà cung cấp trả phí</label>
+        <div class="form-grid">
+            <label>Thời gian chờ tối đa (giây)<input type="number" name="totalSeconds" class="form-control" min="5" max="90" value="@Model.TotalSeconds" required /></label>
+            <label>Giới hạn token đầu ra<input type="number" name="tokenLimit" class="form-control" min="500" max="25000" value="@Model.TokenLimit" required /></label>
+            <label>Giới hạn lượt trả phí mỗi ngày (UTC)<input type="number" name="paidAttemptsPerDay" class="form-control" min="0" max="500" value="@Model.PaidAttemptsPerDay" required /></label>
+        </div>
+        <button class="btn btn-primary">Lưu cấu hình</button>
+    </form>
+</section>
+<section class="card panel spaced">
+    <h2>Hoạt động từ lần khởi động ứng dụng</h2>
+    <div class="table-responsive"><table class="table">
+        <thead><tr><th>Provider</th><th>Lượt</th><th>Thành công</th><th>Token vào / ra</th><th>Trung bình</th><th>Lần gọi cuối (UTC)</th><th>Lỗi gần nhất</th><th>Kiểm thử</th></tr></thead>
+        <tbody>
+            @foreach (var row in rows)
+            {
+                var health = row.Health;
+                <tr><th>@row.Rule.Provider</th><td>@health.Calls</td><td>@(health.Calls == 0 ? 0 : 100 * health.Successes / health.Calls)%</td>
+                    <td>@health.InputTokens / @health.OutputTokens</td><td>@health.AverageMilliseconds.ToString("0") ms</td>
+                    <td>@(health.LastUsed?.UtcDateTime.ToString("dd/MM HH:mm:ss") ?? "—")</td><td>@(health.LastError?.ToString() ?? "—")</td>
+                    <td><form method="post" asp-action="Test" class="toolbar">
+                        <input type="hidden" name="name" value="@row.Rule.Provider" />
+                        <button class="btn btn-sm btn-outline-secondary" name="mode" value="connection">Thử kết nối</button>
+                        <button class="btn btn-sm btn-outline-secondary" name="mode" value="structured">Thử JSON</button>
+                    </form></td>
+                </tr>
+            }
+        </tbody>
+    </table></div>
+</section>

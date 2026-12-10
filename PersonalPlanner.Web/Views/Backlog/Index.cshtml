@@ -1,0 +1,63 @@
+@using PersonalPlanner.Infrastructure.Services
+@using PersonalPlanner.Web.Controllers
+@model IReadOnlyList<BacklogItem>
+@{ ViewData["Title"] = "Công việc tồn đọng"; var plan = (CarryPlan?)ViewBag.Plan; var zone = (string)ViewBag.Zone; var today = (DateOnly)ViewBag.Today; }
+<div class="page-heading"><div><h1>Công việc tồn đọng</h1><p>Xem phần thời gian chưa thực hiện và nội dung còn thiếu trước khi xếp học bù.</p></div></div>
+@if (ViewBag.Error is string message) { <p class="callout warning">@message</p> }
+@if (plan is not null)
+{
+    <section class="card panel spaced"><h2>Xem trước · @plan.Title</h2>
+        <p>Xếp được @plan.Planned / @plan.MissingMinutes phút.</p>
+        <ul>@foreach(var slot in plan.Slots) { <li>@PlannerTime.Local(slot.Start, zone).ToString("dd/MM HH:mm") – @PlannerTime.Local(slot.End, zone).ToString("HH:mm")</li> }</ul>
+        @if (plan.Planned == plan.MissingMinutes && plan.Planned > 0)
+        { <form asp-action="Apply" method="post" data-confirm="Xác nhận xếp lịch học bù?">
+            <input type="hidden" name="id" value="@plan.Item" /><input type="hidden" name="date" value="@plan.Day.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="expected" value="@plan.Signature" />
+            <input type="hidden" name="mode" value="@plan.Mode" /><button class="btn btn-primary">Xác nhận</button>
+        </form> }
+    </section>
+}
+<div class="detail-grid"><div class="stack">
+@if (Model.Count == 0) { <p>Không có công việc quá hạn cần dời.</p> }
+@foreach (var row in Model)
+{
+    <section class="card panel form-stack">
+        <h2><a asp-controller="Schedule" asp-action="Details" asp-route-id="@row.Id">@row.Title</a></h2>
+        <p>Còn @row.MissingMinutes phút dự kiến · @row.Unchecked mục checklist chưa xong.</p>
+        @if (row.CarryOver && row.MissingMinutes > 0) {
+            <form asp-action="Index" method="get" class="toolbar">
+                <input type="hidden" name="id" value="@row.Id" />
+                <input type="date" name="date" aria-label="Ngày bắt đầu học bù" value="@today.ToString("yyyy-MM-dd")" class="form-control" />
+                <select class="form-select" name="mode" aria-label="Cách xếp lịch">
+                    <option value="today">Xếp trong ngày đã chọn</option><option value="split">Chia trong phần còn lại của tuần</option><option value="next">Dời sang tuần sau</option>
+                </select><button class="btn btn-soft">Xem trước</button>
+            </form>
+        }
+        <div class="toolbar">
+            <a asp-controller="Schedule" asp-action="Edit" asp-route-id="@row.Id" class="btn btn-outline-secondary">Đổi hạn</a>
+            <form method="post" asp-action="Update" class="toolbar"><input type="hidden" name="id" value="@row.Id" />
+                <select name="priority" class="form-select" aria-label="Ưu tiên mới"><option value="Normal">Bình thường</option><option value="High">Cao</option><option value="Critical">Khẩn cấp</option><option value="Low">Thấp</option></select>
+                <button class="btn btn-outline-secondary">Lưu ưu tiên</button><button name="skip" value="true" class="btn btn-outline-danger">Bỏ qua</button>
+            </form>
+        </div>
+    </section>
+}
+</div><aside class="stack">
+    <section class="card panel"><h2>Nhiệm vụ dự án chưa xong</h2>
+        @foreach(BacklogTask row in ViewBag.OpenTasks)
+        { <a asp-controller="Projects" asp-action="Details" asp-route-id="@row.ProjectId" asp-route-task="@row.TaskId" class="list-line">@row.Title · @row.Project</a> }
+    </section>
+    <section class="card panel"><h2>Quỹ tuần còn thiếu</h2>
+        @foreach(ProjectBudget row in ViewBag.Shortfalls) { <p>@row.Project.Name · @row.Remaining phút</p> }
+        @if (ViewBag.Review is string review) { <h3>Nội dung cần ôn từ nhật ký</h3><p>@review</p> }
+    </section>
+    @if (ViewBag.GoalsAtRisk is Goal[] { Length: > 0 } goals)
+    {
+        <section class="card panel"><h2>Mục tiêu cần xem lại</h2>
+            @foreach (var goal in goals)
+            {
+                <a asp-controller="Goal" asp-action="Edit" asp-route-id="@goal.Id" class="list-line">@goal.Title · @goal.Progress% · Hạn @goal.DueOn.ToString("dd/MM")</a>
+            }
+        </section>
+    }
+</aside></div>

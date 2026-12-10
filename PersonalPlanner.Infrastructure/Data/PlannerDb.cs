@@ -6,7 +6,7 @@ using PersonalPlanner.Infrastructure.Identity;
 
 namespace PersonalPlanner.Infrastructure.Data;
 
-public sealed class PlannerDb(DbContextOptions<PlannerDb> options) : IdentityDbContext<PlannerUser>(options)
+public sealed partial class PlannerDb(DbContextOptions<PlannerDb> options) : IdentityDbContext<PlannerUser>(options)
 {
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<ScheduleItem> ScheduleItems => Set<ScheduleItem>();
@@ -33,6 +33,7 @@ public sealed class PlannerDb(DbContextOptions<PlannerDb> options) : IdentityDbC
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        ConfigurePersonalPlanning(model);
         model.Entity<PlanningConversation>(b =>
         {
             b.HasKey(x => x.UserId);
@@ -134,6 +135,8 @@ public sealed class PlannerDb(DbContextOptions<PlannerDb> options) : IdentityDbC
         });
         model.Entity<AiDraft>().Property(x => x.Version).IsRowVersion();
         model.Entity<AiDraft>().HasIndex(x => new { x.UserId, x.CreatedAt });
+        model.Entity<AiDraft>().HasIndex(x => new { x.UserId, x.StudyScheduleId, x.CreatedAt })
+            .HasFilter("[StudyScheduleId] IS NOT NULL");
         model.Entity<AiHistory>().HasIndex(x => new { x.UserId, x.CreatedAt });
         model.Entity<RefreshToken>(b =>
         {
@@ -144,6 +147,8 @@ public sealed class PlannerDb(DbContextOptions<PlannerDb> options) : IdentityDbC
         });
         model.Entity<SystemOptions>().Property(x => x.Id).ValueGeneratedNever();
         model.Entity<AuditEvent>().Property(x => x.EventType).HasMaxLength(80);
+        model.Entity<AuditEvent>().Property(x => x.LoginDevice).HasMaxLength(100);
+        model.Entity<AuditEvent>().Property(x => x.LoginLocation).HasMaxLength(160);
         model.Entity<AuditEvent>().HasIndex(x => new { x.UserId, x.CreatedAt });
     }
 

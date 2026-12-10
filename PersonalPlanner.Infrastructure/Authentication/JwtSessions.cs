@@ -25,10 +25,11 @@ public sealed class JwtOptions
 }
 public sealed record TokenPair(string AccessToken, string RefreshToken, DateTime AccessExpiresAt, DateTime RefreshExpiresAt);
 public sealed record AuthenticatedSession(PlannerUser User, TokenPair Tokens);
+public sealed record LoginMetadata(string Device, string? Location);
 
 public sealed class JwtSessions(PlannerDb db, UserManager<PlannerUser> users, IOptions<JwtOptions> options, TimeProvider clock)
 {
-    public async Task<TokenPair> IssueAsync(PlannerUser user, bool remember, CancellationToken ct)
+    public async Task<TokenPair> IssueAsync(PlannerUser user, bool remember, LoginMetadata client, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockAsync($"auth:{user.Id}", ct);
@@ -37,7 +38,10 @@ public sealed class JwtSessions(PlannerDb db, UserManager<PlannerUser> users, IO
         var (pair, record) = await BuildAsync(user, Guid.NewGuid(), remember);
         user.LastLoginAt = Now;
         db.RefreshTokens.Add(record);
-        db.AuditEvents.Add(new AuditEvent { UserId = user.Id, EventType = "Login", CreatedAt = Now });
+        db.AuditEvents.Add(new AuditEvent
+        {
+            UserId = user.Id, EventType = "Login", CreatedAt = Now, LoginDevice = client.Device, LoginLocation = client.Location
+        });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return pair;

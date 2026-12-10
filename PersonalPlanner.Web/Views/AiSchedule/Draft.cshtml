@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "Xem trước lịch";
     var doc = Model.Document;
+    var local = Model.Source == "Local";
     var chart = System.Text.Json.JsonSerializer.Serialize(Model.Minutes, AiDocuments.Json);
     var json = ViewBag.Json as string ?? System.Text.Json.JsonSerializer.Serialize(doc, AiDocuments.Json);
     var types = new Dictionary<string, string> { ["Study"] = "Học tập", ["Work"] = "Làm việc", ["Rest"] = "Nghỉ ngơi", ["Sleep"] = "Ngủ", ["Personal"] = "Sinh hoạt" };
@@ -15,7 +16,7 @@
     <div class="callout" role="status"><strong>Đã lưu @Model.SavedCount công việc.</strong>
         <a asp-controller="Schedule" asp-action="Index" asp-route-date="@doc.Date.ToString("yyyy-MM-dd")">Mở lịch đã lưu</a></div>
 }
-else { <div class="callout"><i class="bi bi-file-earmark-text"></i> Bản nháp từ @Model.Source. Lịch chính thức được cập nhật sau khi bạn xác nhận.</div> }
+else { <div class="callout"><i class="bi bi-file-earmark-text"></i> Bản nháp từ @(local ? "bộ lập lịch dự án" : Model.Source). Lịch chính thức được cập nhật sau khi bạn xác nhận.</div> }
 @if (doc.Warnings.Length > 0 || Model.Conflicts.Length > 0)
 {
     <div class="callout warning" role="status"><strong>Cần xem lại</strong><ul>
@@ -43,7 +44,7 @@ else { <div class="callout"><i class="bi bi-file-earmark-text"></i> Bản nháp 
                     }
                     <ul>@foreach (var check in item.Checklist) { <li>@check</li> }</ul>
                     @foreach (var resource in item.Resources) { <a href="@resource" rel="noopener noreferrer" target="_blank">@resource</a> }
-                    @if (!Model.Confirmed && item.Type == "Study") {
+                    @if (!Model.Confirmed && !local && item.Type == "Study") {
                         <form method="post" asp-action="Regenerate" asp-route-id="@Model.Id">
                             <input type="hidden" name="index" value="@index" /><button class="btn btn-sm btn-outline-secondary">Tạo lại ca này</button>
                         </form>
@@ -60,13 +61,13 @@ else { <div class="callout"><i class="bi bi-file-earmark-text"></i> Bản nháp 
         @if (!Model.Confirmed)
         {
             <section class="card panel"><h2>Xác nhận lịch</h2><p class="text-muted">Lịch được kiểm tra lại với dữ liệu mới nhất trước khi lưu.</p>
-                <form asp-action="Confirm" asp-route-id="@Model.Id" method="post" class="form-stack" data-confirm="Xác nhận ghi bản nháp vào lịch cá nhân?">
+                <form asp-action="Confirm" asp-route-id="@Model.Id" method="post" class="form-stack" validation-scope="confirm-draft" data-confirm="Xác nhận ghi bản nháp vào lịch cá nhân?">
                     <label for="mode">Khi ngày đã có lịch</label>
-                    <select class="form-select" id="mode" name="mode"><option value="merge">Gộp và giữ lịch hiện tại</option><option value="skip">Chỉ thêm mục không trùng giờ</option><option value="replace">Thay thế công việc bắt đầu trong ngày</option></select>
+                    <select class="form-select" id="mode" name="mode"><option value="merge">Gộp và giữ lịch hiện tại</option><option value="skip">Chỉ thêm mục không trùng giờ</option>@if (!local) { <option value="replace">Thay thế công việc bắt đầu trong ngày</option> }</select>
                     <button class="btn btn-primary"><i class="bi bi-check2"></i> Xác nhận lưu lịch</button>
                 </form>
                 <form class="mt-2" asp-action="DeleteDraft" asp-route-id="@Model.Id" method="post" data-confirm="Xóa bản nháp này?"><button class="btn btn-outline-danger">Hủy bản nháp</button></form>
-                <form class="mt-2" asp-action="Regenerate" asp-route-id="@Model.Id" method="post"><button class="btn btn-outline-secondary">Tạo lại toàn bộ</button></form>
+                @if (!local) { <form class="mt-2" asp-action="Regenerate" asp-route-id="@Model.Id" method="post"><button class="btn btn-outline-secondary">Tạo lại toàn bộ</button></form> }
             </section>
         }
     </aside>
@@ -75,12 +76,13 @@ else { <div class="callout"><i class="bi bi-file-earmark-text"></i> Bản nháp 
 {
     <section class="card panel spaced">
         <div class="panel-head"><div><h2>Chỉnh sửa bản nháp</h2><p>Lưu bản nháp để kiểm tra lại giờ và xung đột.</p></div></div>
-        <form method="post" asp-action="Update" asp-route-id="@Model.Id" class="form-stack" data-draft-editor>
-            <div asp-validation-summary="All" class="validation-summary"></div>
+        <form method="post" asp-action="Update" asp-route-id="@Model.Id" class="form-stack" data-draft-editor data-time-only="@(local ? "true" : "false")">
+            <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
             <div data-draft-rows></div>
-            <div class="toolbar"><button class="btn btn-outline-secondary" type="button" data-draft-add>Thêm công việc</button><button class="btn btn-outline-secondary" type="button" data-draft-apply>Cập nhật JSON từ bảng</button></div>
+            @if (local) { <p class="text-muted">Bạn có thể dời giờ từng ca. Hãy giữ nguyên thời lượng và thứ tự nhiệm vụ.</p> }
+            <div class="toolbar">@if (!local) { <button class="btn btn-outline-secondary" type="button" data-draft-add>Thêm công việc</button> }<button class="btn btn-outline-secondary" type="button" data-draft-apply>Cập nhật JSON từ bảng</button></div>
             <details open><summary>JSON đầy đủ · chủ đề, mã mẫu và checklist</summary>
-                <label for="json" class="visually-hidden">Nội dung bản nháp JSON</label><textarea class="form-control mono" id="json" name="json" rows="12" spellcheck="false" data-draft-json>@json</textarea>
+                <label for="json" class="visually-hidden">Nội dung bản nháp JSON</label><textarea class="form-control mono" id="json" name="json" rows="12" spellcheck="false" data-draft-json readonly="@local">@json</textarea>
             </details>
             <div><button class="btn btn-primary">Lưu bản nháp và kiểm tra</button></div>
         </form>

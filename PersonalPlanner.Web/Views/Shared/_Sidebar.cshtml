@@ -21,6 +21,10 @@
         <a asp-area="" asp-controller="Schedule" asp-action="Index" asp-route-study="true" class="@(current == "Schedule" && study ? "selected" : "")" title="Ca học"><i class="bi bi-journal-bookmark"></i><span>Ca học</span></a>
         <a asp-area="" asp-controller="Category" asp-action="Index" class="@(current == "Category" ? "selected" : "")" title="Danh mục"><i class="bi bi-tags"></i><span>Danh mục</span></a>
         <a asp-area="" asp-controller="Goal" asp-action="Index" class="@(current == "Goal" ? "selected" : "")" title="Mục tiêu"><i class="bi bi-bullseye"></i><span>Mục tiêu</span></a>
+        <a asp-area="" asp-controller="Projects" asp-action="Index" class="@(current == "Projects" ? "selected" : "")"><i class="bi bi-folder"></i><span>Dự án cá nhân</span></a>
+        <a asp-area="" asp-controller="Projects" asp-action="Budget"><i class="bi bi-hourglass-split"></i><span>Quỹ thời gian</span></a>
+        <a asp-area="" asp-controller="Routines" asp-action="Index"><i class="bi bi-calendar-week"></i><span>Lịch cố định</span></a>
+        <a asp-area="" asp-controller="Backlog" asp-action="Index"><i class="bi bi-arrow-repeat"></i><span>Công việc tồn đọng</span></a>
         <a asp-area="" asp-controller="Focus" asp-action="Index" class="@(current == "Focus" ? "selected" : "")" title="Tập trung"><i class="bi bi-stopwatch"></i><span>Tập trung</span></a>
         <a asp-area="" asp-controller="Journal" asp-action="Index" class="@(current == "Journal" ? "selected" : "")" title="Nhật ký học tập"><i class="bi bi-pencil-square"></i><span>Nhật ký học tập</span></a>
         <a asp-area="" asp-controller="Analytics" asp-action="Index" class="@(current == "Analytics" ? "selected" : "")" title="Báo cáo"><i class="bi bi-bar-chart"></i><span>Báo cáo</span></a>

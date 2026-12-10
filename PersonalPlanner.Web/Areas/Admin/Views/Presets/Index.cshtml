@@ -14,7 +14,7 @@
     </section>
     <form asp-action="Save" method="post" class="card panel form-stack">
         <h2>@((int)ViewBag.Id == 0 ? "Thêm danh mục" : "Sửa danh mục")</h2>
-        <input type="hidden" name="id" value="@ViewBag.Id" /><div asp-validation-summary="All" class="validation-summary"></div>
+        <input type="hidden" name="id" value="@ViewBag.Id" /><div asp-validation-summary="ModelOnly" class="validation-summary"></div>
         <label asp-for="Name">Tên</label><input asp-for="Name" class="form-control" maxlength="80" required />
         <label asp-for="Color">Màu</label><input asp-for="Color" type="color" class="form-control form-control-color" />
         <label asp-for="Icon">Biểu tượng</label><input asp-for="Icon" class="form-control" maxlength="10" required />

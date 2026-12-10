@@ -124,6 +124,10 @@ services.AddRateLimiter(options =>
     options.RejectionStatusCode = 429;
     options.OnRejected = async (ctx, token) =>
     {
+        if (ctx.Lease.TryGetMetadata(MetadataName.RetryAfter, out var delay))
+            ctx.HttpContext.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(delay.TotalSeconds))
+                .ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (IsAccountPageRequest(ctx.HttpContext.Request)) return;
         await Results.Problem("Hãy thử lại sau.", statusCode: 429, title: "Quá nhiều yêu cầu").ExecuteAsync(ctx.HttpContext);
     };
     options.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
@@ -136,9 +140,13 @@ services.AddRateLimiter(options =>
     options.AddPolicy("planning", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy("push-test", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 3, Window = TimeSpan.FromMinutes(1) }));
 });
-services.AddOptions<AiOptions>().BindConfiguration("Ai").Validate(x => x.Provider is "Mock" or "OpenAI" or "Gemini"
+services.AddOptions<AiOptions>().BindConfiguration("Ai").Validate(x => x.Provider is "Mock" or "Router" or "OpenAI" or "Gemini" or "Groq" or "OpenRouter"
     && x.TimeoutSeconds is >= 5 and <= 180 && x.MaxOutputTokens is >= 500 and <= 25000
+    && x.TotalTimeoutSeconds is >= 5 and <= 90
     && x.MaxRequestsPerUserPerDay is >= 1 and <= 100 && x.HistoryRetentionDays is >= 7 and <= 365).ValidateOnStart();
 services.Configure<MailOptions>(config.GetSection("Mail"));
 services.AddHttpClient("OpenAI", (sp, client) =>
@@ -146,7 +154,8 @@ services.AddHttpClient("OpenAI", (sp, client) =>
     client.BaseAddress = new Uri("https://api.openai.com/");
     client.Timeout = TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<AiOptions>>().Value.TimeoutSeconds);
     client.MaxResponseContentBufferSize = 1_000_000;
-});
+}).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+    .RedactLoggedHeaders(["Authorization"]);
 services.AddScoped<OpenAiProvider>();
 services.AddHttpClient("Gemini", (sp, client) =>
 {
@@ -157,12 +166,28 @@ services.AddHttpClient("Gemini", (sp, client) =>
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
     .RedactLoggedHeaders(["x-goog-api-key"]);
 services.AddScoped<GeminiProvider>();
+foreach (var (name, address) in new[] { ("Groq", "https://api.groq.com/"), ("OpenRouter", "https://openrouter.ai/") })
+{
+    services.AddHttpClient(name, client =>
+    {
+        client.BaseAddress = new Uri(address);
+        client.MaxResponseContentBufferSize = 1_000_000;
+    }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+        .RedactLoggedHeaders(["Authorization"]);
+}
+services.AddScoped<GroqProvider>();
+services.AddScoped<OpenRouterProvider>();
+services.AddScoped<AiRoutingSettings>();
+services.AddSingleton<AiRuntime>();
+services.AddScoped(sp => new AiProviderRouter(sp.GetRequiredService<IOptions<AiOptions>>(),
+    sp.GetRequiredService<AiRoutingSettings>(), sp.GetRequiredService<AiRuntime>(), sp.GetRequiredService<TimeProvider>(),
+    [sp.GetRequiredService<GroqProvider>(), sp.GetRequiredService<GeminiProvider>(), sp.GetRequiredService<OpenRouterProvider>(),
+        sp.GetRequiredService<OpenAiProvider>()]));
 services.AddScoped<MockAiProvider>();
 services.AddScoped<IAiProvider>(sp => sp.GetRequiredService<IOptions<AiOptions>>().Value.Provider switch
 {
-    "OpenAI" => sp.GetRequiredService<OpenAiProvider>(),
-    "Gemini" => sp.GetRequiredService<GeminiProvider>(),
-    _ => sp.GetRequiredService<MockAiProvider>()
+    "Mock" => sp.GetRequiredService<MockAiProvider>(),
+    _ => sp.GetRequiredService<AiProviderRouter>()
 });
 services.AddScoped<AiSchedules>();
 services.AddScoped<PlanningAssistant>();
@@ -170,10 +195,29 @@ services.AddScoped<PlanningContext>();
 services.AddScoped<PlannerSchedules>();
 services.AddScoped<Accounts>();
 services.AddScoped<JwtSessions>();
+services.AddSingleton<LoginClient>();
 services.AddScoped<CurrentUser>();
 services.AddScoped<AccountMail>();
 services.AddScoped<Productivity>();
 services.AddScoped<StudyContent>();
+services.AddScoped<Projects>();
+services.AddScoped<ProgressTracking>();
+services.AddScoped<DailyScheduling>();
+services.AddScoped<AiTaskPriorities>();
+services.AddScoped<TimeBudgets>();
+services.AddScoped<WeeklyRoutines>();
+services.AddScoped<ProjectRoadmaps>();
+services.AddScoped<ProjectDailyTasks>();
+services.AddScoped<Onboarding>();
+services.AddScoped<Backlog>();
+services.AddScoped<PlannerNotices>();
+services.AddScoped<PersonalPlanner.Web.Notifications.BrowserPush>();
+services.AddScoped<PersonalPlanner.Web.Notifications.NotificationDelivery>();
+services.AddSignalR();
+services.AddHttpClient("PlannerWebPush", client => client.Timeout = TimeSpan.FromSeconds(8))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+if (config.GetValue("Notifications:RunWorker", true))
+    services.AddHostedService<PersonalPlanner.Web.Notifications.NotificationScheduler>();
 services.AddSingleton<ReportFiles>();
 services.AddHostedService<PlannerRetention>();
 services.AddOpenApi(x =>
@@ -203,6 +247,27 @@ app.UseStatusCodePages(async context =>
     var http = context.HttpContext;
     if (http.Request.Path.StartsWithSegments("/api"))
         await Results.Problem(statusCode: http.Response.StatusCode).ExecuteAsync(http);
+    else if (IsAccountPageRequest(http.Request) && http.Response.StatusCode is 400 or 429)
+    {
+        var message = http.Response.StatusCode == 429
+            ? "Bạn đã gửi quá nhiều yêu cầu. Hãy đợi khoảng một phút rồi thử lại."
+            : "Phiên biểu mẫu không còn hợp lệ. Hãy mở lại trang đăng nhập rồi thử lại.";
+        var login = http.Request.PathBase.Add("/account/login").ToUriComponent();
+        await Results.Content(
+            $"""
+            <!doctype html>
+            <html lang="vi">
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Thông báo tài khoản · Personal Planner</title>
+            <main>
+                <h1>Chưa thể tiếp tục</h1>
+                <p>{message}</p>
+                <a href="{System.Net.WebUtility.HtmlEncode(login)}">Mở lại trang đăng nhập</a>
+            </main>
+            </html>
+            """, "text/html; charset=utf-8", statusCode: http.Response.StatusCode).ExecuteAsync(http);
+    }
 });
 app.UseHttpsRedirection();
 app.Use(async (context, next) =>
@@ -221,6 +286,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
+app.MapHub<PersonalPlanner.Web.Notifications.NotificationsHub>("/notifications/live", options =>
+    options.CloseOnAuthenticationExpiration = true);
 app.MapControllerRoute("areas", "{area:exists}/{controller=Overview}/{action=Index}/{id?}");
 app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
 if (env.IsDevelopment() || config.GetValue<bool>("Database:EnableApiDocs"))
@@ -237,5 +304,10 @@ using (var scope = app.Services.CreateScope())
     await BootstrapRoles.RunAsync(scope.ServiceProvider, config);
 }
 app.Run();
+
+static bool IsAccountPageRequest(HttpRequest request) =>
+    request.Path.StartsWithSegments("/account") &&
+    request.GetTypedHeaders().Accept?.Any(type => type.Quality is not <= 0 &&
+        string.Equals(type.MediaType.Value, "text/html", StringComparison.OrdinalIgnoreCase)) == true;
 
 public partial class Program;

@@ -7,6 +7,8 @@ public sealed class ScheduleInput
 {
     [Required, StringLength(200)] public string Title { get; set; } = "";
     [Range(1, int.MaxValue)] public int CategoryId { get; set; }
+    public int? ProjectId { get; set; }
+    public int? ProjectTaskId { get; set; }
     [Required] public DateTime? Start { get; set; }
     [Required] public DateTime? End { get; set; }
     [StringLength(4000)] public string? Description { get; set; }
@@ -65,7 +67,9 @@ public static class PlannerTime
     public static string IsoUtc(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToString("O");
 }
 
-public sealed class PlannerException(string message, int status = 400) : Exception(message)
+public sealed class PlannerException(string message, int status = 400, string? field = null) : Exception(message)
 {
     public int Status { get; } = status;
+    public string? Field { get; } = field;
+    public TimeSpan? RetryAfter { get; init; }
 }

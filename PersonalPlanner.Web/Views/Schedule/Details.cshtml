@@ -2,6 +2,8 @@
 @{
     ViewData["Title"] = Model.Item.Title;
     var item = Model.Item;
+    var attachments = (IReadOnlyList<PersonalPlanner.Infrastructure.Services.AttachmentInfo>)ViewBag.Attachments;
+    var remainingAttachments = Math.Max(0, PersonalPlanner.Infrastructure.Services.StudyContent.MaxAttachments - attachments.Count);
     var start = PlannerTime.Local(item.StartsAt, Model.Zone);
     var end = PlannerTime.Local(item.EndsAt, Model.Zone);
     var day = start.ToString("yyyy-MM-dd");
@@ -11,6 +13,20 @@
     <h1>@item.Title</h1><p>@item.Category.Name · @item.PlannedMinutes phút dự kiến · @item.ActualMinutes phút thực tế</p></div>
     <div class="page-actions"><a class="btn btn-outline-secondary" asp-action="Index" asp-route-date="@day">Về lịch ngày</a><a class="btn btn-primary" asp-action="Edit" asp-route-id="@item.Id"><i class="bi bi-pencil"></i> Chỉnh sửa</a></div>
 </div>
+@if (item.ProjectId.HasValue || item.CarryOverFromId.HasValue)
+{
+    <div class="toolbar mb-3">
+        @if (item.ProjectId is int projectId)
+        {
+            <a class="btn btn-soft" asp-controller="Projects" asp-action="Details" asp-route-id="@projectId" asp-route-task="@item.ProjectTaskId">@(ViewBag.ProjectName as string ?? "Mở dự án")</a>
+            @if (ViewBag.ProjectGoals is string goals && goals.Length > 0) { <span class="text-muted">Mục tiêu · @goals</span> }
+        }
+        @if (item.CarryOverFromId is int original)
+        {
+            <a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@original">Xem công việc gốc</a>
+        }
+    </div>
+}
 <div class="detail-grid">
     <section class="card panel">
         <div class="panel-head"><div><h2>Nội dung</h2><p>@item.Description</p></div></div>
@@ -20,6 +36,59 @@
             @if (!string.IsNullOrWhiteSpace(study.SampleCode)) { <partial name="_Code" model="@(new CodeBlockModel(study.CodeLanguage, study.SampleCode))" /> }
         }
         @if (!string.IsNullOrWhiteSpace(item.Details)) { <div class="markdown">@PersonalPlanner.Web.Extensions.SafeMarkdown.Render(item.Details)</div> }
+        <section id="project-assignments" class="spaced">
+            <h2>Nhiệm vụ dự án trong ca</h2>
+            @foreach (var link in item.Assignments.OrderBy(x => x.SortOrder))
+            {
+                <article class="topic">
+                    <a asp-controller="Projects" asp-action="Details" asp-route-id="@link.ProjectId" asp-route-task="@link.ProjectTaskId" asp-fragment="project-tasks"><strong>@link.Task.Title</strong></a>
+                    <p class="text-muted">@link.PlannedMinutes phút dự kiến · @ProgressRules.CreditedMinutes(item, link.ProjectTaskId) phút thực tế · @ProgressRules.TaskPercent(link.Task)% nội dung</p>
+                    @foreach (var check in link.Task.Checklist.OrderBy(x => x.Id))
+                    {
+                        <form method="post" asp-action="ProjectCheck" asp-route-id="@item.Id" asp-route-check="@check.Id">
+                            <button class="btn btn-sm btn-outline-secondary" name="done" value="@(!check.Done ? "true" : "false")" aria-pressed="@(check.Done ? "true" : "false")">@(check.Done ? "✓" : "○") @check.Text</button>
+                        </form>
+                    }
+                    <form method="post" asp-action="Assign" asp-route-id="@item.Id" class="mt-2">
+                        <input type="hidden" name="taskId" value="@link.ProjectTaskId" />
+                        <button class="btn btn-sm btn-outline-danger" name="remove" value="true">Gỡ khỏi ca</button>
+                    </form>
+                </article>
+            }
+            @if (ViewBag.ProjectTasks is List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> choices && choices.Count > 0)
+            {
+                <form method="post" asp-action="Assign" asp-route-id="@item.Id" class="form-stack" validation-scope="schedule-assignment">
+                    <label for="linked-task">Nhiệm vụ cần xếp<select class="form-select" id="linked-task" name="taskId" asp-items="choices" required><option value="">Chọn nhiệm vụ</option></select></label>
+                    <label for="linked-minutes">Phút dự kiến<input class="form-control" id="linked-minutes" type="number" name="minutes" min="1" max="@item.PlannedMinutes" required /></label>
+                    <button class="btn btn-outline-secondary">Lưu phân bổ</button>
+                </form>
+            }
+        </section>
+        @if (item.Category.Kind == CategoryKind.Study && item.Assignments.Count > 0)
+        {
+            <section id="study-material" class="spaced">
+                <h2>Nội dung ôn tập</h2>
+                @if (ViewBag.StudyMaterial is AiItem material)
+                {
+                    @foreach (var topic in material.Topics)
+                    {
+                        <article class="topic"><strong>@topic.Title</strong>
+                            <div class="markdown">@PersonalPlanner.Web.Extensions.SafeMarkdown.Render(topic.Theory)</div>
+                            <p>@topic.Example</p>
+                            @if (!string.IsNullOrWhiteSpace(topic.CodeSample)) { <partial name="_Code" model="@(new CodeBlockModel(topic.CodeLanguage ?? "", topic.CodeSample))" /> }
+                            @if (topic.Exercises.Length > 0) { <ul>@foreach (var exercise in topic.Exercises) { <li>@exercise</li> }</ul> }
+                        </article>
+                    }
+                    @if (material.Topics.Length == 0) { <p>@material.Description</p> }
+                }
+                else
+                {
+                    <form asp-action="PrepareStudy" asp-route-id="@item.Id" method="post">
+                        <button class="btn btn-outline-secondary">Tạo lý thuyết, ví dụ và bài tập</button>
+                    </form>
+                }
+            </section>
+        }
         <div class="panel-head"><div><h2>Checklist và chủ đề</h2><p data-check-label>@item.Progress% hoàn thành</p></div>
             @if (item.Category.Kind == CategoryKind.Study) { <a class="btn btn-outline-secondary" asp-controller="Study" asp-action="Topic" asp-route-item="@item.Id">Thêm chủ đề</a> }
         </div>
@@ -51,16 +120,42 @@
         @if (!string.IsNullOrWhiteSpace(item.Notes)) { <h2>Ghi chú</h2><p class="pre-text">@item.Notes</p> }
     </section>
     <aside class="stack">
-        <section class="card panel">
+        <section id="attachments" class="card panel project-section-anchor">
             <h2>Tệp đính kèm</h2>
-            <form asp-controller="Study" asp-action="Upload" asp-route-item="@item.Id" method="post" enctype="multipart/form-data" class="form-stack">
-                <label for="attachment">PDF, TXT hoặc Markdown · tối đa 2 MB</label>
-                <input class="form-control" id="attachment" type="file" name="file" accept=".pdf,.txt,.md" required />
+            @if (remainingAttachments > 0)
+            {
+            <form asp-controller="Study" asp-action="Upload" asp-route-item="@item.Id" method="post" enctype="multipart/form-data"
+                  class="form-stack" validation-scope="attachment" data-attachment-form data-detail-url="@Url.Action("Details", "Schedule", new { id = item.Id })"
+                  data-max-bytes="@PersonalPlanner.Infrastructure.Services.StudyContent.MaxAttachmentBytes" data-attachment-remaining="@remainingAttachments">
+                <div data-photo-pickers hidden><div class="d-flex gap-2 flex-wrap">
+                    <button type="button" class="btn btn-outline-secondary" data-pick-attachment="camera"><i class="bi bi-camera" aria-hidden="true"></i> Chụp ảnh</button>
+                    <button type="button" class="btn btn-outline-secondary" data-pick-attachment="gallery"><i class="bi bi-image" aria-hidden="true"></i> Thư viện ảnh</button>
+                </div></div>
+                <input type="file" accept="image/*" capture="environment" data-attachment-source="camera" hidden />
+                <input type="file" accept="image/*" multiple data-attachment-source="gallery" hidden />
+                <label for="attachment-@item.Id">Chọn tệp hoặc ảnh</label>
+                <input class="form-control" id="attachment-@item.Id" type="file" name="file" multiple
+                       accept=".pdf,.txt,.md,.jpg,.jpeg,.png,.webp" data-attachment-source="file" />
+                <small class="text-muted">Còn chỗ cho @remainingAttachments tệp · JPG, PNG, WebP, PDF, TXT hoặc Markdown · tối đa 2 MB mỗi tệp</small>
+                <ul class="list-unstyled mb-0" data-attachment-queue hidden></ul>
+                <span class="small" data-attachment-status role="status"></span>
                 <button class="btn btn-outline-secondary">Đính kèm</button>
             </form>
-            @foreach (var attachment in (IReadOnlyList<PersonalPlanner.Infrastructure.Services.AttachmentInfo>)ViewBag.Attachments)
+            }
+            else
             {
-                <div class="list-line"><a asp-controller="Study" asp-action="Download" asp-route-id="@attachment.Id">@attachment.Name</a>
+                <p class="text-muted">Công việc này đã đủ @PersonalPlanner.Infrastructure.Services.StudyContent.MaxAttachments tệp đính kèm.</p>
+            }
+            @foreach (var attachment in attachments)
+            {
+                var photo = attachment.ContentType is "image/jpeg" or "image/png" or "image/webp";
+                <div class="list-line">
+                    @if (photo)
+                    {
+                        <a asp-controller="Study" asp-action="Download" asp-route-id="@attachment.Id" asp-route-view="true"
+                           target="_blank" rel="noopener">@attachment.Name</a>
+                    }
+                    else { <a asp-controller="Study" asp-action="Download" asp-route-id="@attachment.Id">@attachment.Name</a> }
                     <form method="post" asp-controller="Study" asp-action="DeleteAttachment" asp-route-id="@attachment.Id" data-confirm="Xóa tệp này?"><button class="btn btn-sm btn-outline-danger">Xóa tệp</button></form>
                 </div>
             }
@@ -71,12 +166,20 @@
             @if (item.Study != null) { <p class="text-muted">Hiểu bài @item.Study.Understanding/10</p> }
             @if (item.ReminderAt is DateTime reminder) { <p class="text-muted">Nhắc lúc @PlannerTime.Local(reminder, Model.Zone).ToString("dd/MM HH:mm")</p> }
         </section>
+        @if (Model.FocusHistory is { Sessions.Count: > 0 } focus)
+        {
+            <section class="card panel" data-focus-task-history>
+                <h2>Phiên tập trung</h2>
+                <p class="text-muted">Tổng thời gian tập trung · @FocusHistoryView.Duration(focus.TotalSeconds)</p>
+                <partial name="_FocusHistory" model="@(new FocusHistoryView(focus.Sessions, Model.Zone, ShowTask: false))" />
+            </section>
+        }
         <section class="card panel">
             <h2>Sao chép sang ngày khác</h2>
-            <form method="post" asp-action="Copy" class="form-stack">
+            <form method="post" asp-action="Copy" class="form-stack" validation-scope="copy-task">
                 <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="source" value="@day" />
                 <input type="date" class="form-control" name="target" value="@start.AddDays(1).ToString("yyyy-MM-dd")" aria-label="Ngày đích" required />
-                <label class="check-label"><input type="checkbox" name="acceptConflict" value="true" /> Cho phép trùng giờ</label>
+                <label class="check-label"><input type="checkbox" name="acceptConflict" value="true" /> Cho phép trùng giờ với công việc khác</label>
                 <button class="btn btn-outline-secondary">Sao chép</button>
             </form>
             <form method="post" asp-action="Delete" asp-route-id="@item.Id" data-confirm="Xóa công việc này khỏi lịch?">

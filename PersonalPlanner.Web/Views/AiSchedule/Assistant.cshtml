@@ -12,9 +12,20 @@
     </div>
 </div>
 
+<section class="card panel mb-3">
+    <h2>Xếp lịch từ nhiệm vụ dự án</h2>
+    <form asp-action="ProjectPlan" method="post" class="toolbar" validation-scope="project-plan">
+        <label for="project-plan-date">Ngày lập lịch
+            <input class="form-control" id="project-plan-date" name="date" type="date" value="@ViewBag.PreferredDate" required />
+        </label>
+        <label class="check-label"><input type="checkbox" name="rankWithAi" value="true" />Dùng Groq gợi ý thứ tự khi các nhiệm vụ có cùng mức ưu tiên</label>
+        <button class="btn btn-soft">Xem trước lịch dự án</button>
+    </form>
+</section>
+
 @if (ViewBag.IsMock == true)
 {
-    <div class="callout warning"><i class="bi bi-info-circle"></i> <strong>Chế độ mô phỏng.</strong> Bản nháp sẽ dùng lịch mẫu.</div>
+    <div class="callout warning"><i class="bi bi-info-circle"></i> Nhà cung cấp AI đang ở chế độ mô phỏng. Bộ lập lịch dự án dùng nhiệm vụ đã lưu.</div>
 }
 
 <div id="planning-assistant" class="planning-shell" data-state-url="@Url.Action("State", "Planning")"

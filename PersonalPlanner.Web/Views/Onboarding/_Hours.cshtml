@@ -1,0 +1,7 @@
+@model PersonalPlanner.Infrastructure.Services.SetupAnswers
+<div class="form-grid">
+    <label>Tối thiểu (phút/ngày)<input type="number" name="Daily" value="@Model.Daily" min="0" max="1440" class="form-control" /></label>
+    <label>Mục tiêu (giờ/tuần)<input type="number" name="WeeklyHours" value="@Model.WeeklyHours" min="0" max="168" class="form-control" /></label>
+    <label>Thức dậy<input type="time" name="Wake" value="@Model.Wake?.ToString("HH:mm")" class="form-control" /></label>
+    <label>Đi ngủ<input type="time" name="Sleep" value="@Model.Sleep?.ToString("HH:mm")" class="form-control" /></label>
+</div>

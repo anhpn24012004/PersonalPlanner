@@ -22,7 +22,10 @@
         <select class="form-select" name="status" aria-label="Trạng thái">
             <option value="">Mọi trạng thái</option>
             @foreach (var (value, label) in PersonalPlanner.Web.Extensions.DisplayNames.Status)
-            { <option value="@value" selected="@(Model.Status == value)">@label</option> }
+            {
+                <option value="@value" selected="@(Model.Status == value.ToString())">@label</option>
+                @if (value == TaskState.Pending) { <option value="Due" selected="@(Model.Status == "Due")">@PersonalPlanner.Web.Extensions.DisplayNames.Due</option> }
+            }
         </select>
         <select class="form-select" name="priority" aria-label="Ưu tiên">
             <option value="">Mọi ưu tiên</option>
@@ -30,6 +33,11 @@
             { <option value="@value" selected="@(Model.Priority == value)">@label</option> }
         </select>
         <button class="btn btn-outline-secondary">Lọc</button>
+        @if (!string.IsNullOrWhiteSpace(Model.Search) || Model.Category.HasValue || Model.Status != null || Model.Priority.HasValue)
+        {
+            <a class="btn btn-outline-secondary" asp-action="Index" asp-route-date="@day"
+               asp-route-study="@Model.Study" asp-route-allDates="@Model.AllDates">Xóa bộ lọc</a>
+        }
     </form>
 </section>
 <div class="detail-grid">
@@ -41,9 +49,14 @@
         {
             <div class="empty-state"><span class="mini-icon"><i class="bi bi-calendar2"></i></span><strong>Chưa có công việc phù hợp</strong><p>Chọn ngày khác hoặc thêm việc vào lịch.</p></div>
         }
-        @foreach (var item in Model.Items) {
-            @if (Model.AllDates) { <small class="text-muted d-block mt-2">@PlannerTime.Local(item.StartsAt, Model.Zone).ToString("dd/MM/yyyy")</small> }
-            <partial name="_TaskRow" model="@(new DetailsPage(item, Model.Zone))" />
+        @foreach (var group in Model.Items.GroupBy(item => Model.AllDates
+            ? DateOnly.FromDateTime(PlannerTime.Local(item.StartsAt, Model.Zone)) : Model.Day))
+        {
+            @if (Model.AllDates) { <h3 class="text-muted small mt-3 mb-1">Lịch @group.Key.ToString("dd/MM/yyyy")</h3> }
+            @foreach (var item in group)
+            {
+                <partial name="_TaskRow" model="@(new DetailsPage(item, Model.Zone))" />
+            }
         }
         @if (Model.Page > 1 || Model.Items.Count == 50)
         {
@@ -56,15 +69,15 @@
     @if (!Model.AllDates) {
     <aside class="stack">
         <section class="card panel"><h2>Sao chép lịch ngày</h2>
-            <form asp-action="Copy" method="post" class="form-stack">
+            <form asp-action="Copy" method="post" class="form-stack" validation-scope="copy-day">
                 <input type="hidden" name="source" value="@day" />
                 <label for="copyTarget">Ngày đích</label><input id="copyTarget" class="form-control" type="date" name="target" value="@Model.Day.AddDays(1).ToString("yyyy-MM-dd")" required />
-                <label class="check-label"><input type="checkbox" name="acceptConflict" value="true" /> Cho phép trùng giờ</label>
+                <label class="check-label"><input type="checkbox" name="acceptConflict" value="true" /> Cho phép trùng giờ với công việc khác</label>
                 <button class="btn btn-outline-secondary">Sao chép</button>
             </form>
         </section>
         <section class="card panel"><h2>Mẫu và dữ liệu lịch</h2>
-            <form asp-action="SaveTemplate" method="post" class="form-stack">
+            <form asp-action="SaveTemplate" method="post" class="form-stack" validation-scope="schedule-template">
                 <input type="hidden" name="date" value="@day" />
                 <label for="templateName">Tên mẫu</label><input id="templateName" class="form-control" name="name" maxlength="100" required />
                 <button class="btn btn-outline-secondary">Lưu mẫu</button>

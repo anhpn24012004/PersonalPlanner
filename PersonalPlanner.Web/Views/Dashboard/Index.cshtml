@@ -35,6 +35,7 @@
     <section class="metric-grid" aria-label="Chỉ số trong ngày">
         @foreach (var metric in Model.Metrics) { <partial name="_Metric" model="metric" /> }
     </section>
+    <partial name="_PlanningOverview" model="Model.Planning" />
     <div class="dashboard-grid">
         <section class="card panel">
             <div class="panel-head"><div><h2>Hoạt động học tập</h2><p>Thời gian học trong 7 ngày gần nhất</p></div>

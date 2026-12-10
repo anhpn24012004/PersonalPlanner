@@ -93,7 +93,7 @@ public static class PlanningQuestions
             foreach (var row in rows.EnumerateArray())
             {
                 if (row.ValueKind != JsonValueKind.Object) throw new PlannerException("Mục trong danh sách không hợp lệ.");
-                list.Add(NormalizeFields(question.RowFields!, row));
+                list.Add(NormalizeFields(question.RowFields!, row, $"{key}[{list.Count}]."));
             }
             if (question.Key == "study" && list.Select(x => (string)x["name"]).Distinct(StringComparer.OrdinalIgnoreCase).Count() != list.Count)
                 throw new PlannerException("Mỗi môn học chỉ nên xuất hiện một lần. Bạn có thể chỉnh số ca ở cùng một mục.");
@@ -102,20 +102,21 @@ public static class PlanningQuestions
         return JsonSerializer.SerializeToElement(normalized, AiDocuments.Json);
     }
 
-    private static Dictionary<string, object> NormalizeFields(IEnumerable<PlanningField> fields, JsonElement input)
+    private static Dictionary<string, object> NormalizeFields(IEnumerable<PlanningField> fields, JsonElement input, string prefix = "")
     {
         var result = new Dictionary<string, object>();
         foreach (var field in fields)
         {
             var raw = input.Get(field.Key);
-            var value = NormalizeField(field, raw);
+            var name = prefix + field.Key;
+            var value = NormalizeField(field, raw, name);
             if (value is not null) result[field.Key] = value;
-            else if (field.Required) throw new PlannerException($"Hãy nhập hoặc chọn «{field.Label}».");
+            else if (field.Required) throw new PlannerException($"Hãy nhập hoặc chọn «{field.Label}».", field: name);
         }
         return result;
     }
 
-    private static object? NormalizeField(PlanningField field, JsonElement raw)
+    private static object? NormalizeField(PlanningField field, JsonElement raw, string name)
     {
         if (raw.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return null;
         if (field.Type == "checkbox" && raw.ValueKind is JsonValueKind.True or JsonValueKind.False)
@@ -131,7 +132,7 @@ public static class PlanningQuestions
             if (values.Length == 0) return null;
             if (values.All(v => field.Options.Any(x => x.Value == v)) && (!values.Contains("auto") || values.Length == 1))
                 return values;
-            throw new PlannerException("Chọn hoạt động cụ thể hoặc để AI tự cân đối.");
+            throw new PlannerException("Chọn hoạt động cụ thể hoặc để AI tự cân đối.", field: name);
         }
         else if (raw.ValueKind == JsonValueKind.String)
         {
@@ -144,7 +145,7 @@ public static class PlanningQuestions
             if (field.Type == "date" && DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
                 && day.Year is >= 2000 and <= 2100) return value;
         }
-        throw new PlannerException($"«{field.Label}» không hợp lệ.");
+        throw new PlannerException($"«{field.Label}» không hợp lệ.", field: name);
     }
 
     public static JsonElement Values(IReadOnlyDictionary<string, JsonElement> data, string step) => data.GetValueOrDefault(step);

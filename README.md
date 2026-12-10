@@ -72,6 +72,8 @@ dotnet ef database update --project PersonalPlanner.Infrastructure
 
 CLI migration đọc `ConnectionStrings__DefaultConnection` nếu được đặt. Nếu dùng instance riêng, đặt cùng connection string ở biến môi trường trước khi chạy `dotnet ef`. Khi mở script [PersonalPlannerWeb.sql](docs/PersonalPlannerWeb.sql) trong SSMS, chọn hoặc tạo database ứng dụng trước khi chạy. Script idempotent dựa trên `__EFMigrationsHistory`. Dùng Object Explorer để xem khóa và index ở các bảng `ScheduleItems`, `RefreshTokens`, `AiDrafts` và `ChecklistItems`.
 
+Xem [hướng dẫn Version 3](docs/Version3.md) để nâng cấp dữ liệu trên Somee, cấu hình Web Push và chạy worker riêng.
+
 Các integration test dùng `WebApplicationFactory` và SQL Server, tạo database tên `PersonalPlannerTest_<GUID>` rồi dọn sau khi chạy. SQL Server mặc định là instance `.`. Đặt `PERSONALPLANNER_TEST_SQL` để dùng máy chủ khác. Chỉ chạy test nghiệp vụ với `dotnet test --filter FullyQualifiedName~UnitTests`.
 
 ## Đóng gói và IIS

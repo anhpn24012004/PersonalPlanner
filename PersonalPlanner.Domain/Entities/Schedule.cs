@@ -35,6 +35,11 @@ public sealed class ScheduleItem
     public DateTime StartsAt { get; set; }
     public DateTime EndsAt { get; set; }
     public int ActualMinutes { get; set; }
+    public int? ManualActualMinutes { get; set; }
+    public int FocusMinutes { get; set; }
+    public int? ProjectId { get; set; }
+    public int? ProjectTaskId { get; set; }
+    public int? CarryOverFromId { get; set; }
     public TaskState State { get; set; }
     public Priority Priority { get; set; }
     public DateTime? ReminderAt { get; set; }
@@ -47,6 +52,13 @@ public sealed class ScheduleItem
     public StudySession? Study { get; set; }
     public List<ChecklistItem> Checklist { get; set; } = [];
     public List<LearningResource> Resources { get; set; } = [];
+    public List<ScheduleTask> Assignments { get; set; } = [];
+
+    public void Allocate(int project, int task, int minutes) => Assignments.Add(new ScheduleTask
+    {
+        UserId = UserId, ProjectId = project, ProjectTaskId = task, PlannedMinutes = minutes,
+        SortOrder = Assignments.Count == 0 ? 0 : Assignments.Max(x => x.SortOrder) + 1
+    });
 
     public int PlannedMinutes => (int)(EndsAt - StartsAt).TotalMinutes;
     public bool IsOpen => State is not (TaskState.Completed or TaskState.Skipped);

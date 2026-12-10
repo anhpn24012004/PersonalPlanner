@@ -149,6 +149,33 @@ public sealed class WebFlows(PlannerFactory factory) : IClassFixture<PlannerFact
         Assert.Equal(HttpStatusCode.OK, adminPage.StatusCode);
     }
 
+    [Fact]
+    public async Task Account_form_errors_return_html_and_api_rate_limit_returns_problem_json()
+    {
+        await using var browserFactory = new PlannerFactory();
+        using var client = browserFactory.Client();
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml");
+
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            using var response = await client.PostAsync("/account/login", null);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        }
+
+        using var limited = await client.PostAsync("/account/login", null);
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.Equal("text/html", limited.Content.Headers.ContentType?.MediaType);
+        Assert.NotNull(limited.Headers.RetryAfter);
+        Assert.Contains("href=\"/account/login\"", await limited.Content.ReadAsStringAsync());
+
+        client.DefaultRequestHeaders.Accept.Clear();
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        using var api = await client.PostAsJsonAsync("/api/auth/login", new LoginInput());
+        Assert.Equal(HttpStatusCode.TooManyRequests, api.StatusCode);
+        Assert.Equal("application/problem+json", api.Content.Headers.ContentType?.MediaType);
+    }
+
     internal static async Task CookieLogin(HttpClient client, string identifier, string password)
     {
         var token = await Csrf(client, "/account/login");

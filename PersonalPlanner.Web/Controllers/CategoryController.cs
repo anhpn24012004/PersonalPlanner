@@ -35,7 +35,7 @@ public sealed class CategoryController(CurrentUser me, PlannerSchedules planner)
                 TempData["Notice"] = "Đã lưu danh mục.";
                 return RedirectToAction(nameof(Index), new { id = category.Id });
             }
-            catch (PlannerException ex) when (ex.Status != 404) { ModelState.AddModelError("", ex.Message); }
+            catch (PlannerException ex) when (ex.Status != 404) { ModelState.AddError(ex); }
         }
         ViewBag.Categories = await planner.CategoriesAsync(me.Id, ct);
         ViewBag.Id = id;

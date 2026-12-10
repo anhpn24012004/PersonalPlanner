@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="~/vendor/highlight.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body data-zone="@(member?.TimeZone ?? PlannerTime.DefaultZone)">
+<body data-zone="@(member?.TimeZone ?? PlannerTime.DefaultZone)" data-server-now="@PlannerTime.IsoUtc(DateTime.UtcNow)">
     <a class="skip-link" href="#main">Chuyển đến nội dung</a>
     <div class="workspace">
         @if (member != null)

@@ -1,0 +1,30 @@
+@model PersonalPlanner.Infrastructure.Services.ProjectDayPreview
+@{ ViewData["Title"] = "Xem trước nhiệm vụ theo ngày"; }
+<div class="page-heading">
+    <div>
+        <h1>Nhiệm vụ ngày @Model.Day.ToString("dd/MM/yyyy")</h1>
+        <p>@Model.Project · Nguồn @Model.Source</p>
+    </div>
+    <a asp-action="Details" asp-route-id="@Model.ProjectId" asp-route-day="@Model.Day.ToString("yyyy-MM-dd")"
+       asp-fragment="project-tasks" class="btn btn-outline-secondary">Về dự án</a>
+</div>
+<section class="card panel form-stack">
+    @if (!string.IsNullOrWhiteSpace(Model.Milestone)) { <p class="mb-0">Cột mốc dùng để đề xuất <strong>@Model.Milestone</strong></p> }
+    <p class="muted mb-0">@Model.Items.Sum(x => x.DurationMinutes) / @Model.AvailableMinutes phút dự kiến</p>
+    @foreach (var item in Model.Items)
+    {
+        <article>
+            <h2>@item.Title <small class="muted">· @item.DurationMinutes phút</small></h2>
+            @if (!string.IsNullOrWhiteSpace(item.Description)) { <p>@item.Description</p> }
+            @if (item.Checklist.Length > 0)
+            {
+                <ul>@foreach (var step in item.Checklist) { <li>@step</li> }</ul>
+            }
+        </article>
+    }
+    <form method="post" asp-action="ConfirmDailyTasks" asp-route-id="@Model.ProjectId">
+        <input type="hidden" name="draft" value="@Model.DraftId" />
+        <input type="hidden" name="day" value="@Model.Day.ToString("yyyy-MM-dd")" />
+        <button class="btn btn-primary">Thêm nhiệm vụ ngày @Model.Day.ToString("dd/MM")</button>
+    </form>
+</section>

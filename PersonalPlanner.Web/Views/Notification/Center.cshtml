@@ -1,0 +1,70 @@
+@model PersonalPlanner.Web.Controllers.NotificationPage
+@{
+    ViewData["Title"] = "Thông báo";
+    var kinds = new Dictionary<string, string> { ["Schedule"] = "Công việc", ["Routine"] = "Lịch cố định",
+        ["Progress"] = "Tiến độ", ["Deadline"] = "Deadline", ["Budget"] = "Quỹ thời gian", ["Digest"] = "Tổng kết" };
+}
+<div class="page-heading"><div><h1>Thông báo</h1><p class="muted">@Model.Unread chưa đọc</p></div></div>
+<div class="split-grid">
+    <section class="card panel">
+        <form method="get" class="d-flex gap-2 flex-wrap mb-3">
+            <select class="form-select w-auto" name="kind" aria-label="Lọc theo loại">
+                <option value="">Tất cả loại</option>
+                @foreach (var kind in kinds) { <option value="@kind.Key" selected="@(kind.Key == Model.Kind)">@kind.Value</option> }
+            </select>
+            <button class="btn btn-outline-secondary">Lọc</button>
+        </form>
+        <form method="post" asp-action="ReadAll" class="mb-3"><button class="btn btn-sm btn-outline-secondary">Đánh dấu tất cả đã đọc</button></form>
+        @if (Model.Rows.Count == 0) { <p class="muted">Chưa có thông báo.</p> }
+        @foreach (var notice in Model.Rows)
+        {
+            <div class="border-bottom py-3">
+                <div class="muted small">@(kinds.GetValueOrDefault(notice.Kind, notice.Kind)) · @PlannerTime.Local(notice.CreatedAt, Model.Zone).ToString("dd/MM HH:mm") @if (notice.ReadAt == null) { <span> · Chưa đọc</span> }</div>
+                <form method="post" asp-action="Open" asp-route-id="@notice.Id"><button class="btn btn-link text-start p-0">@notice.Title</button></form>
+                <div class="d-flex gap-2 mt-2">
+                    @if (notice.ReadAt == null)
+                    {
+                        <form method="post" asp-action="Read" asp-route-id="@notice.Id"><input type="hidden" name="center" value="true" /><button class="btn btn-sm btn-outline-secondary">Đã đọc</button></form>
+                    }
+                    <form method="post" asp-action="Delete" asp-route-id="@notice.Id"><button class="btn btn-sm btn-outline-danger">Xóa</button></form>
+                </div>
+            </div>
+        }
+        <div class="d-flex gap-2 mt-3">
+            @if (Model.Page > 1) { <a asp-action="Center" asp-route-page="@(Model.Page - 1)" asp-route-kind="@Model.Kind" class="btn btn-outline-secondary">Trang trước</a> }
+            @if (Model.HasMore) { <a asp-action="Center" asp-route-page="@(Model.Page + 1)" asp-route-kind="@Model.Kind" class="btn btn-outline-secondary">Trang sau</a> }
+        </div>
+    </section>
+    <div>
+    <section class="card panel mb-3">
+        <h2>Thời điểm nhắc</h2>
+        <form method="post" asp-action="Preferences" class="vstack gap-2" validation-scope="notification-preferences">
+            <label>Nhắc trước (phút)<input class="form-control" type="number" name="lead" min="0" max="1440" value="@Model.Preferences.LeadMinutes" required /></label>
+            <div class="row g-2">
+                <label class="col-sm-6">Yên lặng từ<input class="form-control" type="time" name="from" value="@Model.Preferences.QuietFrom?.ToString("HH:mm")" /></label>
+                <label class="col-sm-6">Đến<input class="form-control" type="time" name="until" value="@Model.Preferences.QuietUntil?.ToString("HH:mm")" /></label>
+                <label class="col-sm-6">Tổng kết buổi sáng<input class="form-control" type="time" name="morning" value="@Model.Preferences.Morning.ToString("HH:mm")" /></label>
+                <label class="col-sm-6">Nhắc cuối ngày<input class="form-control" type="time" name="evening" value="@Model.Preferences.Evening.ToString("HH:mm")" /></label>
+            </div>
+            <label><input type="checkbox" name="digest" value="true" checked="@Model.Preferences.Digest" /> Bật tổng kết và nhắc đánh giá</label>
+            <div><button class="btn btn-primary">Lưu thời điểm nhắc</button></div>
+        </form>
+    </section>
+    <section class="card panel" data-push-key="@Model.PushKey">
+        <h2>Thông báo trên thiết bị</h2>
+        @if (!Model.Enabled) { <p class="muted">Bật nhắc việc trong <a asp-controller="Profile" asp-action="Index">Cài đặt</a> để đăng ký thiết bị.</p> }
+        else if (Model.PushKey == null) { <p class="muted">Máy chủ chưa cấu hình Web Push.</p> }
+        else
+        {
+            <p class="muted">Màn hình khóa chỉ hiện thông báo chung của Personal Planner.</p>
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-primary" type="button" data-push-action="subscribe">Bật trên thiết bị này</button>
+                <button class="btn btn-outline-secondary" type="button" data-push-action="unsubscribe">Tắt trên thiết bị này</button>
+                <button class="btn btn-outline-secondary" type="button" data-push-action="test">Gửi thử</button>
+            </div>
+            <p class="muted mt-2 mb-0" data-push-status aria-live="polite"></p>
+        }
+    </section>
+    </div>
+</div>
+@section Scripts { <script src="~/js/notifications.js" asp-append-version="true" defer></script> }

@@ -1,0 +1,8 @@
+@model PersonalPlanner.Infrastructure.Services.SetupAnswers
+@{ ViewData["Title"] = "Sở thích lập lịch"; }
+<div class="page-heading"><h1>Sở thích lập lịch</h1><a asp-controller="Profile" asp-action="Index" class="btn btn-outline-secondary">Về cài đặt</a></div>
+<form asp-action="Preferences" method="post" class="card panel form-stack edit-form">
+    <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+    <partial name="_Hours" model="Model" />
+    <button class="btn btn-primary">Lưu sở thích</button>
+</form>

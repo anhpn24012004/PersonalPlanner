@@ -60,7 +60,7 @@ public sealed class ScheduleApiController(PlannerSchedules planner, CurrentUser 
     [HttpPatch("{id:int}/status")]
     public async Task<IActionResult> Status(int id, StatusInput data, CancellationToken ct)
     {
-        await planner.StatusAsync(me.Id, id, data.Status, ct);
+        await planner.StatusAsync(me.Id, await me.ZoneAsync(), id, data.Status, ct);
         return NoContent();
     }
 

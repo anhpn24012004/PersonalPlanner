@@ -23,6 +23,7 @@ public sealed class Accounts(PlannerDb db, UserManager<PlannerUser> users, SignI
         result = await users.AddToRoleAsync(user, "User");
         if (!result.Succeeded) return result;
         db.Categories.AddRange(await DefaultCategories.ForUserAsync(db, user.Id, ct));
+        db.OnboardingStates.Add(new OnboardingState { UserId = user.Id });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return IdentityResult.Success;

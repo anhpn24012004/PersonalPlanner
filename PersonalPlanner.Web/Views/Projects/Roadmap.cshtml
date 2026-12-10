@@ -1,0 +1,16 @@
+@model PersonalPlanner.Infrastructure.Services.RoadmapPreview
+@{ ViewData["Title"] = "Xem trước lộ trình"; }
+<div class="page-heading"><div><h1>Xem trước lộ trình</h1><p>Nguồn @Model.Source · @Model.Summary</p></div>
+    <a asp-action="Details" asp-route-id="@Model.ProjectId" class="btn btn-outline-secondary">Về dự án</a></div>
+<section class="card panel form-stack">
+    <p class="text-muted mb-0">Mỗi giai đoạn sẽ trở thành một cột mốc. Để lên việc cụ thể, mở phần Nhiệm vụ theo ngày trong dự án.</p>
+    @foreach (var item in Model.Items)
+    {
+        <article><h2>@item.Title</h2></article>
+    }
+    @if (Model.Items.Count > 0)
+    { <form method="post" asp-action="ConfirmRoadmap" asp-route-id="@Model.ProjectId">
+        <input type="hidden" name="draft" value="@Model.DraftId" /><button class="btn btn-primary">Thêm lộ trình vào dự án</button>
+    </form> }
+    else { <p>AI chưa đề xuất cột mốc. Bạn có thể tạo lại hoặc thêm cột mốc thủ công.</p> }
+</section>

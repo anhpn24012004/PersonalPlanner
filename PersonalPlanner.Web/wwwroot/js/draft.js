@@ -6,6 +6,7 @@ if (editor) {
     const json = editor.querySelector("[data-draft-json]");
     let documentData;
     let changed = false;
+    const timeOnly = editor.dataset.timeOnly === "true";
     const fields = [
         ["title", "Tiêu đề"], ["category", "Danh mục"], ["type", "Loại"],
         ["startAt", "Bắt đầu (ISO)"], ["endAt", "Kết thúc (ISO)"]
@@ -16,7 +17,13 @@ if (editor) {
         documentData.scheduleItems.forEach((task, index) => {
             const line = document.createElement("div");
             line.className = "draft-row";
+            if (timeOnly) {
+                const title = document.createElement("strong");
+                title.textContent = task.title;
+                line.append(title);
+            }
             for (const [key, title] of fields) {
+                if (timeOnly && key !== "startAt" && key !== "endAt") continue;
                 const input = document.createElement(key === "type" ? "select" : "input");
                 input.className = key === "type" ? "form-select" : "form-control";
                 input.setAttribute("aria-label", title + " " + (index + 1));
@@ -36,7 +43,7 @@ if (editor) {
                 changed = true;
                 render();
             });
-            line.append(remove);
+            if (!timeOnly) line.append(remove);
             rows.append(line);
         });
     }
@@ -60,8 +67,11 @@ if (editor) {
     json.addEventListener("change", parse);
     editor.querySelector("[data-draft-apply]").addEventListener("click", apply);
     editor.addEventListener("submit", apply);
-    editor.querySelector("[data-draft-add]").addEventListener("click", () => {
-        if (!documentData) { Planner.toast("Hãy sửa JSON trước khi thêm dòng.", true); return; }
+    editor.querySelector("[data-draft-add]")?.addEventListener("click", () => {
+        if (!documentData) {
+            Planner.showFieldErrors(editor, { fields: { json: ["Hãy sửa JSON trước khi thêm dòng."] } });
+            return;
+        }
         const last = documentData.scheduleItems.at(-1);
         const offset = (last?.startAt || "").match(/[+-]\d{2}:\d{2}$/)?.[0] || "+07:00";
         documentData.scheduleItems.push({

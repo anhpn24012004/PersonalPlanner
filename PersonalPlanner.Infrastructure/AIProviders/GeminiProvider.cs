@@ -9,26 +9,30 @@ namespace PersonalPlanner.Infrastructure.AIProviders;
 public sealed class GeminiProvider(IHttpClientFactory clients, IOptions<AiOptions> settings) : IAiProvider
 {
     public string Name => "Gemini";
-    public string Model => settings.Value.Model?.Trim() ?? "";
+    public string Model => (string.IsNullOrWhiteSpace(settings.Value.Endpoint(Name).Model) ?
+        settings.Value.Model : settings.Value.Endpoint(Name).Model).Trim();
 
     public async Task<AiProviderResult> GenerateAsync(AiProviderRequest request, CancellationToken token)
     {
         var options = settings.Value;
-        if (string.IsNullOrWhiteSpace(options.ApiKey) || string.IsNullOrWhiteSpace(Model))
+        var endpoint = options.Endpoint(Name);
+        var model = request.ModelOverride ?? Model;
+        var key = request.ModelOverride == null ? endpoint.ApiKey ?? options.ApiKey : endpoint.ApiKey;
+        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(model))
             throw new PlannerException("Chưa cấu hình Gemini API key và model. Có thể nhập JSON thủ công.", 503);
-        if (Model.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.')))
+        if (model.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.')))
             throw new PlannerException("Ai:Model cần là mã model Gemini, ví dụ gemini-3.5-flash-lite.", 503);
 
         using var schema = JsonDocument.Parse(ScheduleAiContent.ReadSchema());
-        using var message = new HttpRequestMessage(HttpMethod.Post, $"v1beta/models/{Model}:generateContent");
-        message.Headers.Add("x-goog-api-key", options.ApiKey.Trim());
+        using var message = new HttpRequestMessage(HttpMethod.Post, $"v1beta/models/{model}:generateContent");
+        message.Headers.Add("x-goog-api-key", key.Trim());
         message.Content = JsonContent.Create(new
         {
             systemInstruction = new { parts = new[] { new { text = AiDocuments.Instructions } } },
             contents = new[] { new { role = "user", parts = new[] { new { text = ScheduleAiContent.SerializeInput(request) } } } },
             generationConfig = new
             {
-                maxOutputTokens = options.MaxOutputTokens,
+                maxOutputTokens = request.TokenLimit ?? options.MaxOutputTokens,
                 responseMimeType = "application/json",
                 responseJsonSchema = schema.RootElement
             }
@@ -38,7 +42,8 @@ public sealed class GeminiProvider(IHttpClientFactory clients, IOptions<AiOption
         {
             using var client = clients.CreateClient(Name);
             using var response = await client.SendAsync(message, token);
-            if (!response.IsSuccessStatusCode)
+            if (request.ModelOverride != null) AiHttp.EnsureSuccess(response);
+            else if (!response.IsSuccessStatusCode)
                 throw Failure(response.StatusCode);
 
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
@@ -69,7 +74,7 @@ public sealed class GeminiProvider(IHttpClientFactory clients, IOptions<AiOption
         }
         catch (HttpRequestException)
         {
-            throw new PlannerException("Không kết nối được Gemini.", 502);
+            throw new PlannerException("Không kết nối được Gemini.", request.ModelOverride == null ? 502 : 503);
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
         {

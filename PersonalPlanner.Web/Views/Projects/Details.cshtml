@@ -1,0 +1,181 @@
+@model PersonalProject
+@{
+    ViewData["Title"] = Model.Name;
+    var budget = Model.Budget;
+    var task = (ProjectTask?)ViewBag.Task;
+    var expandedTask = (int?)ViewBag.ExpandedTask;
+    var taskDay = (DateOnly)ViewBag.TaskDay;
+    var filterDay = (DateOnly?)ViewBag.FilterTaskDay;
+    var visibleTasks = Model.Tasks.Where(x => filterDay == null || x.Due == filterDay).ToArray();
+}
+<div class="page-heading"><div><h1>@Model.Name</h1><p>@Model.Category.Name · @Model.Start.ToString("dd/MM/yyyy") – @Model.Due.ToString("dd/MM/yyyy")</p></div>
+    <div class="toolbar"><a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Sửa dự án</a>
+        <a asp-action="Index" class="btn btn-outline-secondary">Về dự án</a></div></div>
+<nav class="toolbar mb-3" aria-label="Nội dung dự án">
+    <a href="#project-tasks" class="btn btn-soft">Nhiệm vụ</a>
+    <a href="#project-roadmap" class="btn btn-outline-secondary">Lộ trình</a>
+    <a href="#project-budget" class="btn btn-outline-secondary">Quỹ thời gian</a>
+</nav>
+<div class="detail-grid">
+<section class="card panel form-stack">
+    @if (!string.IsNullOrWhiteSpace(Model.Outcome)) { <p><strong>Kết quả mong muốn</strong><br />@Model.Outcome</p> }
+    @if (Model.Goals.Count > 0) { <p><strong>Mục tiêu liên kết</strong><br />@string.Join(", ", Model.Goals.Select(x => x.Goal.Title))</p> }
+    <p>Tiến độ nội dung dự án · @ProgressRules.ContentPercent(Model.Tasks)%</p>
+    <h2 id="project-roadmap" class="project-section-anchor">Lộ trình và cột mốc</h2>
+    <p class="text-muted mb-0">Cột mốc là kết quả cần đạt trong một giai đoạn. Bạn có thể thêm cột mốc riêng hoặc dùng các giai đoạn do AI đề xuất.</p>
+    <form method="post" asp-action="Roadmap" asp-route-id="@Model.Id"><button class="btn btn-soft">Đề xuất lộ trình bằng AI</button></form>
+    @foreach (var milestone in Model.Milestones.OrderBy(x => x.Due).ThenBy(x => x.Id))
+    {
+        var count = Model.Tasks.Count(x => x.MilestoneId == milestone.Id);
+        <details><summary>@milestone.Title · @milestone.Due.ToString("dd/MM") · @count nhiệm vụ · @(milestone.Completed ? 100 : ProgressRules.ContentPercent(Model.Tasks.Where(x => x.MilestoneId == milestone.Id)))% nội dung</summary>
+            <form method="post" asp-action="Milestone" asp-route-id="@Model.Id" class="form-stack" validation-scope="@($"milestone-{milestone.Id}")">
+                <input type="hidden" name="milestoneId" value="@milestone.Id" />
+                <label>Tên cột mốc<input name="title" class="form-control" maxlength="180" value="@milestone.Title" required /></label>
+                <label>Hạn<input name="due" class="form-control" type="date" value="@milestone.Due.ToString("yyyy-MM-dd")" required /></label>
+                <button class="btn btn-outline-secondary">Cập nhật cột mốc</button>
+            </form>
+            <form method="post" asp-action="Complete" asp-route-id="@Model.Id" class="spaced">
+                <input type="hidden" name="item" value="milestone" /><input type="hidden" name="itemId" value="@milestone.Id" />
+                <button name="done" value="@(!milestone.Completed ? "true" : "false")" class="btn btn-soft">@(milestone.Completed ? "Mở lại cột mốc" : "Hoàn thành cột mốc")</button>
+            </form>
+        </details>
+    }
+    <form method="post" asp-action="Milestone" asp-route-id="@Model.Id" class="form-grid" validation-scope="milestone-0">
+        <label>Cột mốc mới<input name="title" class="form-control" maxlength="180" placeholder="Ví dụ: Đạt 30/40 câu trong một đề Reading" required /></label>
+        <label>Hạn<input name="due" class="form-control" type="date" value="@Model.Due.ToString("yyyy-MM-dd")" required /></label>
+        <div><button class="btn btn-outline-secondary">Thêm cột mốc</button></div>
+    </form>
+    <h2 id="project-tasks" class="project-section-anchor">Nhiệm vụ theo ngày</h2>
+    <form method="post" asp-action="ViewTaskDay" asp-route-id="@Model.Id" class="form-stack" validation-scope="project-day">
+        <div class="form-grid">
+            <label>Ngày thực hiện<input name="day" type="date" class="form-control" value="@taskDay.ToString("yyyy-MM-dd")" required /></label>
+            @if (Model.Status == ProjectStatus.Active)
+            {
+                <label>Thời lượng tối đa cho đề xuất (phút)<input name="minutes" type="number" class="form-control" min="1" max="1440" placeholder="Theo quỹ thời gian" /></label>
+            }
+        </div>
+        <div class="toolbar">
+            <button class="btn btn-outline-secondary" formnovalidate>Xem nhiệm vụ theo ngày</button>
+            @if (Model.Status == ProjectStatus.Active)
+            {
+                <button asp-action="DailyTasks" asp-route-id="@Model.Id" class="btn btn-soft">Đề xuất nhiệm vụ</button>
+                <button asp-action="ScheduleDay" asp-route-id="@Model.Id" class="btn btn-primary" formnovalidate>Xếp lịch ngày đã chọn</button>
+            }
+            @if (filterDay.HasValue)
+            {
+                <a asp-action="Details" asp-route-id="@Model.Id" asp-route-day="@taskDay.ToString("yyyy-MM-dd")" asp-route-allDays="true" asp-fragment="project-tasks" class="btn btn-outline-secondary">Xem tất cả ngày</a>
+            }
+        </div>
+    </form>
+    @if (visibleTasks.Length == 0) { <p class="text-muted mb-0">Chưa có nhiệm vụ @(filterDay.HasValue ? $"ngày {filterDay:dd/MM/yyyy}" : "trong dự án").</p> }
+    @foreach (var row in visibleTasks.OrderBy(x => x.Due).ThenBy(x => x.Completed))
+    {
+        <details id="project-task-@row.Id" class="project-section-anchor" open="@((expandedTask ?? task?.Id) == row.Id)"><summary>@row.Title · @row.Due.ToString("dd/MM/yyyy") · @row.Minutes phút @(row.Completed ? "· Đã hoàn thành" : "")</summary>
+            @if (ViewBag.Progress is IReadOnlyDictionary<int, PersonalPlanner.Infrastructure.Services.TaskProgress> progress && progress.TryGetValue(row.Id, out var result))
+            {
+                <p>@result.ContentPercent% nội dung · @result.Scheduled phút đã xếp · @result.Actual phút thực tế · @result.Remaining phút còn lại theo ước tính</p>
+                @if (result.MissingChecks > 0) { <p class="text-muted">Còn @result.MissingChecks mục checklist.</p> }
+                @if (result.Sessions.FirstOrDefault(x => x.Start > DateTime.UtcNow && x.Status == ExecutionStatus.Planned) is { } next)
+                { <p>Ca tiếp theo · @PlannerTime.Local(next.Start, (string)ViewBag.Zone).ToString("dd/MM/yyyy HH:mm")</p> }
+                @foreach (var session in result.Sessions)
+                {
+                    <p><a asp-controller="Schedule" asp-action="Details" asp-route-id="@session.ScheduleId">@PlannerTime.Local(session.Start, (string)ViewBag.Zone).ToString("dd/MM/yyyy HH:mm")</a>
+                        · @session.Planned phút dự kiến · @session.Actual phút thực tế</p>
+                }
+            }
+            @if (row.Outcome.Length > 0) { <p>@row.Outcome</p> }
+            @if (row.PrerequisiteId.HasValue) { <p>Tiên quyết: @Model.Tasks.FirstOrDefault(x => x.Id == row.PrerequisiteId)?.Title</p> }
+            @foreach (var check in row.Checklist)
+            {
+                <form method="post" asp-action="Complete" asp-route-id="@Model.Id" asp-route-day="@taskDay.ToString("yyyy-MM-dd")" asp-route-allDays="@(filterDay == null)" asp-route-selectedTask="@row.Id">
+                    <input type="hidden" name="item" value="check" /><input type="hidden" name="itemId" value="@check.Id" />
+                    <button name="done" value="@(!check.Done ? "true" : "false")" class="btn btn-sm btn-outline-secondary">@(check.Done ? "✓" : "○") @check.Text</button>
+                </form>
+            }
+            <div class="toolbar spaced">
+                <form method="post" asp-action="Complete" asp-route-id="@Model.Id" asp-route-day="@taskDay.ToString("yyyy-MM-dd")" asp-route-allDays="@(filterDay == null)" asp-route-selectedTask="@row.Id">
+                    <input type="hidden" name="item" value="task" /><input type="hidden" name="itemId" value="@row.Id" />
+                    <button name="done" value="@(!row.Completed ? "true" : "false")" class="btn btn-soft">@(row.Completed ? "Mở lại" : "Hoàn thành")</button>
+                </form>
+                <a asp-action="Details" asp-route-id="@Model.Id" asp-route-task="@row.Id" asp-fragment="task-editor" class="btn btn-outline-secondary">Sửa</a>
+                <a asp-controller="Schedule" asp-action="Edit" asp-route-project="@Model.Id" asp-route-task="@row.Id" class="btn btn-outline-secondary">Xếp lịch</a>
+                @if (!row.Completed)
+                {
+                    <form method="post" asp-controller="AiSchedule" asp-action="ProjectPlan">
+                        <input type="hidden" name="task" value="@row.Id" />
+                        <input type="hidden" name="date" value="@(((DateOnly)ViewBag.Today).ToString("yyyy-MM-dd"))" />
+                        <button class="btn btn-outline-secondary">Chia ca hôm nay</button>
+                    </form>
+                }
+            </div>
+        </details>
+    }
+    <details id="task-editor" class="project-section-anchor" open="@(task != null)">
+    <summary class="fw-semibold">@(task is null ? "Thêm nhiệm vụ" : "Sửa nhiệm vụ")</summary>
+    <form id="task-form" method="post" asp-action="TaskSave" asp-route-id="@Model.Id" class="form-stack mt-2" validation-scope="project-task">
+        <input type="hidden" name="taskId" value="@(task?.Id ?? 0)" />
+        <label>Tên nhiệm vụ<input class="form-control" name="Title" value="@task?.Title" maxlength="180" required /></label>
+        <div class="form-grid">
+            <label>Phút dự kiến<input type="number" name="Minutes" class="form-control" min="1" max="1440" value="@(task?.Minutes ?? 30)" required /></label>
+            <label>Ngày thực hiện<input type="date" name="Due" class="form-control" value="@((task?.Due ?? taskDay).ToString("yyyy-MM-dd"))" required /></label>
+            <label>Cột mốc<select name="MilestoneId" class="form-select"><option value="">Tùy chọn</option>
+                @foreach (var row in Model.Milestones) { <option value="@row.Id" selected="@(row.Id == task?.MilestoneId)">@row.Title</option> }
+            </select></label>
+            <label>Tiên quyết<select name="PrerequisiteId" class="form-select"><option value="">Không có</option>
+                @foreach (var row in Model.Tasks.Where(x => x.Id != task?.Id)) { <option value="@row.Id" selected="@(row.Id == task?.PrerequisiteId)">@row.Title</option> }
+            </select></label>
+            <label>Ưu tiên<select name="Priority" class="form-select">
+                @foreach(var priority in Enum.GetValues<Priority>()) { <option selected="@((task?.Priority ?? Priority.Normal) == priority)">@priority</option> }
+            </select></label>
+        </div>
+        <label>Kết quả<textarea name="Outcome" class="form-control" maxlength="600">@task?.Outcome</textarea></label>
+        <label>Checklist, mỗi mục một dòng<textarea name="Checklist" class="form-control">@string.Join("\n", task?.Checklist.Select(x => x.Text) ?? [])</textarea></label>
+        <button class="btn btn-primary">Lưu nhiệm vụ</button>
+    </form>
+    </details>
+</section>
+<aside class="stack">
+<section id="project-budget" class="card panel project-section-anchor">
+    <h2>Quỹ thời gian</h2>
+    <form method="post" asp-action="BudgetSave" asp-route-id="@Model.Id" class="form-stack" validation-scope="project-budget">
+        <div class="form-grid"><label>Tối thiểu/ngày<input name="Minimum" type="number" min="0" max="1440" value="@(budget?.Minimum ?? 0)" class="form-control" /></label>
+            <label>Mong muốn/ngày<input name="Desired" type="number" min="0" max="1440" value="@(budget?.Desired ?? 0)" class="form-control" /></label>
+            <label>Tối đa/ngày<input name="Maximum" type="number" min="0" max="1440" value="@(budget?.Maximum ?? 0)" class="form-control" /></label>
+            <label>Mục tiêu phút/tuần<input name="Weekly" type="number" min="0" max="10080" value="@(budget?.Weekly ?? 0)" class="form-control" /></label></div>
+        <label>Ưu tiên phân bổ<select name="Priority" class="form-select">
+            @foreach(var priority in Enum.GetValues<Priority>()) { <option selected="@((budget?.Priority ?? Priority.Normal) == priority)">@priority</option> }
+        </select></label>
+        <fieldset><legend>Ngày hoạt động</legend><div class="toolbar">
+        @foreach(var day in PlanningWeek.Days) { <label class="check-label"><input type="checkbox" name="Days" value="@day.Day" checked="@(budget?.Days.HasFlag(day.Day) == true)" /> @day.Label</label> }
+        </div></fieldset>
+        <label class="check-label"><input type="checkbox" name="CarryOver" value="true" checked="@(budget?.CarryOver == true)" /> Cho phép học bù</label>
+        <button class="btn btn-primary">Lưu quỹ thời gian</button>
+    </form>
+</section>
+@if (budget is not null)
+{
+<section class="card panel">
+    <h2>Quỹ riêng theo thứ hoặc ngày</h2>
+    @foreach (var item in budget.Overrides)
+    {
+        <form method="post" asp-action="Override" asp-route-id="@Model.Id" class="list-line">
+            <input type="hidden" name="date" value="@item.CalendarDate?.ToString("yyyy-MM-dd")" /><input type="hidden" name="weekday" value="@item.Weekday" />
+            <span>@(item.CalendarDate?.ToString("dd/MM/yyyy") ?? (item.Weekday == 0 ? "Chủ Nhật" : $"Thứ {item.Weekday + 1}")) · @item.Minimum/@item.Desired/@item.Maximum phút</span>
+            <button class="btn btn-sm btn-outline-danger" name="remove" value="true">Xóa</button>
+        </form>
+    }
+    <form method="post" asp-action="Override" asp-route-id="@Model.Id" class="form-stack" validation-scope="budget-override">
+        <p class="text-muted">Chọn một thứ hoặc một ngày cụ thể. Ngày cụ thể được ưu tiên.</p>
+        <label>Ngày<input type="date" name="date" class="form-control" /></label>
+        <label>Thứ<select name="weekday" class="form-select"><option value="">Chọn thứ</option>
+            @for (var i = 0; i < 7; i++) { <option value="@((i + 1) % 7)">@PlanningWeek.Days[i].Label</option> }
+        </select></label>
+        <div class="form-grid">
+            <label>Tối thiểu<input name="minimum" type="number" min="0" max="1440" value="0" class="form-control" /></label>
+            <label>Mong muốn<input name="desired" type="number" min="0" max="1440" value="0" class="form-control" /></label>
+            <label>Tối đa<input name="maximum" type="number" min="0" max="1440" value="0" class="form-control" /></label>
+        </div><button class="btn btn-outline-secondary">Lưu điều chỉnh</button>
+    </form>
+</section>
+}
+</aside></div>
